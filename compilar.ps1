@@ -23,4 +23,11 @@ if ($Pruebas) {
     Set-Location $raiz
     & "$raiz\build\Release\cpu_nestest.exe" tests\nes-test-roms\other\nestest.nes tests\nes-test-roms\other\nestest.log
     & $bash tests/suite.sh build/Release/headless.exe tests/nes-test-roms
+    & "$raiz\build\Release\app_tests.exe"
+    # Menús con un mando virtual: LB+RB abre la pausa y A en "Continuar" vuelve al juego.
+    $salida = "$raiz\build\guion.txt"
+    Start-Process "$raiz\build\Release\NesEmu.exe" -Wait -RedirectStandardOutput $salida `
+        -ArgumentList '--autotest 30 --pad "leftshoulder+rightshoulder a" tests\nes-test-roms\other\nestest.nes'
+    if ((Get-Content $salida) -contains 'a -> play') { 'Menús OK' }
+    else { Write-Warning 'Falló la prueba de menús'; Get-Content $salida }
 }

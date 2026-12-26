@@ -60,6 +60,21 @@ protected:
     Mirroring mirroring_;
 };
 
+// Lo que dice la cabecera iNES / NES 2.0, sin cargar el juego.
+struct RomHeader {
+    int mapper = 0;
+    int submapper = 0;
+    u64 prgBytes = 0;
+    u64 chrBytes = 0;   // 0: el cartucho usa CHR-RAM
+    bool battery = false;
+    bool trainer = false;
+    Mirroring mirroring = Mirroring::Horizontal;
+};
+
+// 'data' son los primeros 'size' bytes del archivo (bastan 16). false y mensaje en español si no es válida.
+bool parseRomHeader(const u8* data, std::size_t size, RomHeader& out, std::string& error);
+bool mapperSupported(int mapper);
+
 // Lee un archivo iNES / NES 2.0. Devuelve nullptr y un mensaje en español si no es válido o el mapper no existe.
 std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& error);
 

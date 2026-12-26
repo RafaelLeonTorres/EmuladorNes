@@ -31,6 +31,8 @@ target_link_libraries(headless PRIVATE nescore)
 target_compile_definitions(headless PRIVATE _CRT_SECURE_NO_WARNINGS)
 add_executable(cpu_nestest tests/cpu_nestest.cpp)
 target_link_libraries(cpu_nestest PRIVATE nescore)
+add_executable(app_tests tests/app_tests.cpp src/app/library.cpp src/app/files.cpp)  # datos de la aplicación
+target_link_libraries(app_tests PRIVATE nescore)
 
 # La aplicación. SDL3: primero third_party, luego el del sistema; si no hay, se descarga y compila
 set(SDL3_LOCAL "${CMAKE_CURRENT_SOURCE_DIR}/third_party/SDL3-3.4.22/cmake")

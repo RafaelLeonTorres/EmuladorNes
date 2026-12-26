@@ -54,67 +54,88 @@ u64 expBytes(u8 b) {
 
 } // namespace
 
-std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& error) {
+bool parseRomHeader(const u8* data, std::size_t size, RomHeader& out, std::string& error) {
     error.clear();
-    if (file.size() < 16 || file[0] != 'N' || file[1] != 'E' ||
-        file[2] != 'S' || file[3] != 0x1A) {
+    if (size < 16 || data[0] != 'N' || data[1] != 'E' ||
+        data[2] != 'S' || data[3] != 0x1A) {
         error = "Cabecera NES no válida";
-        return nullptr;
+        return false;
     }
 
-    CartData cart;
-    const bool nes2 = (file[7] & 0x0C) == 0x08;
+    const bool nes2 = (data[7] & 0x0C) == 0x08;
     // iNES antiguo con basura en 12-15: el nibble alto del byte 7 es ruido del header.
-    const bool dirty1215 = !nes2 && ((file[12] | file[13] | file[14] | file[15]) != 0);
-    cart.mapper = file[6] >> 4;
-    if (!dirty1215) cart.mapper |= (file[7] >> 4) << 4;
+    const bool dirty1215 = !nes2 && ((data[12] | data[13] | data[14] | data[15]) != 0);
+    out.mapper = data[6] >> 4;
+    if (!dirty1215) out.mapper |= (data[7] >> 4) << 4;
     if (nes2) {
-        cart.mapper |= (file[8] & 15) << 8;  // bits 8-11 del mapper
-        cart.submapper = file[8] >> 4;
+        out.mapper |= (data[8] & 15) << 8;  // bits 8-11 del mapper
+        out.submapper = data[8] >> 4;
     }
 
-    cart.battery = (file[6] & 2) != 0;
-    cart.mirroring = (file[6] & 8) ? Mirroring::FourScreen
-                   : (file[6] & 1) ? Mirroring::Vertical
-                                   : Mirroring::Horizontal;
-    const bool trainer = (file[6] & 4) != 0;
+    out.battery = (data[6] & 2) != 0;
+    out.mirroring = (data[6] & 8) ? Mirroring::FourScreen
+                  : (data[6] & 1) ? Mirroring::Vertical
+                                  : Mirroring::Horizontal;
+    out.trainer = (data[6] & 4) != 0;
 
     // Todo el cálculo de tamaños va en u64: 255 bancos de 16/8 KB no desbordan.
-    u64 prgBytes = static_cast<u64>(file[4]) * 16384;
-    u64 chrBytes = static_cast<u64>(file[5]) * 8192;
+    out.prgBytes = static_cast<u64>(data[4]) * 16384;
+    out.chrBytes = static_cast<u64>(data[5]) * 8192;
     if (nes2) {
-        const u8 b9 = file[9];
+        const u8 b9 = data[9];
         // Los nibbles de b9 son los bits 8-11 del número de bancos.
-        if ((b9 & 15) == 15) prgBytes = expBytes(file[4]);
-        else prgBytes = static_cast<u64>((b9 & 15) << 8 | file[4]) * 16384;
-        if ((b9 >> 4) == 15) chrBytes = expBytes(file[5]);
-        else chrBytes = static_cast<u64>((b9 >> 4) << 8 | file[5]) * 8192;
+        if ((b9 & 15) == 15) out.prgBytes = expBytes(data[4]);
+        else out.prgBytes = static_cast<u64>((b9 & 15) << 8 | data[4]) * 16384;
+        if ((b9 >> 4) == 15) out.chrBytes = expBytes(data[5]);
+        else out.chrBytes = static_cast<u64>((b9 >> 4) << 8 | data[5]) * 8192;
     }
 
-    if (prgBytes == 0) { error = "El archivo no tiene PRG"; return nullptr; }
-    if (prgBytes % 16384 != 0) { error = "PRG no múltiplo de 16 KB"; return nullptr; }
-    if (prgBytes > 64ull * 1024 * 1024 || chrBytes > 64ull * 1024 * 1024) {
+    if (out.prgBytes == 0) { error = "El archivo no tiene PRG"; return false; }
+    if (out.prgBytes % 16384 != 0) { error = "PRG no múltiplo de 16 KB"; return false; }
+    if (out.prgBytes > 64ull * 1024 * 1024 || out.chrBytes > 64ull * 1024 * 1024) {
         error = "Tamaños absurdos en la cabecera";
-        return nullptr;
+        return false;
     }
+    return true;
+}
+
+bool mapperSupported(int m) {
+    CartData d;
+    d.mapper = m;
+    d.prg.assign(32768, 0);
+    d.chr.assign(8192, 0);
+    d.prgRam.assign(8192, 0);
+    // chrIsRam queda false: makeBasicMapper puede preferir CHR-ROM; da igual para saber si existe.
+    return makeBasicMapper(d) != nullptr || m == 4;
+}
+
+std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& error) {
+    RomHeader h;
+    if (!parseRomHeader(file.data(), file.size(), h, error)) return nullptr;
+
+    CartData cart;
+    cart.mapper = h.mapper;
+    cart.submapper = h.submapper;
+    cart.battery = h.battery;
+    cart.mirroring = h.mirroring;
 
     // El trainer de 512 bytes se salta del PRG; el archivo debe alcanzar para todo.
-    const std::size_t body = 16 + (trainer ? 512 : 0);
-    if (file.size() - body < prgBytes + chrBytes) {
+    const std::size_t body = 16 + (h.trainer ? 512 : 0);
+    if (file.size() < body || file.size() - body < h.prgBytes + h.chrBytes) {
         error = "El archivo es más corto que lo que promete la cabecera";
         return nullptr;
     }
 
-    cart.prg.assign(file.begin() + body, file.begin() + body + prgBytes);
-    if (chrBytes) {
-        cart.chr.assign(file.begin() + body + prgBytes,
-                        file.begin() + body + prgBytes + chrBytes);
+    cart.prg.assign(file.begin() + body, file.begin() + body + h.prgBytes);
+    if (h.chrBytes) {
+        cart.chr.assign(file.begin() + body + h.prgBytes,
+                        file.begin() + body + h.prgBytes + h.chrBytes);
     } else {
         cart.chr.assign(8192, 0);  // sin CHR-ROM: 8 KB de CHR-RAM
         cart.chrIsRam = true;
     }
     cart.prgRam.assign(cart.mapper == 1 && cart.submapper == 0 && cart.battery ? 32768 : 8192, 0);
-    if (trainer) {
+    if (h.trainer) {
         // El trainer va a la PRG-RAM en $7100 (offset 0x1000), que siempre tiene 8 KB mínimo.
         std::memcpy(cart.prgRam.data() + 0x1000, file.data() + 16, 512);
     }

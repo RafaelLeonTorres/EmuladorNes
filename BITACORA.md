@@ -32,3 +32,9 @@ Resultados de partida, que ninguna fase debe empeorar:
 - Con esa prueba salió un fallo, ya corregido: con mando, A no activaba el botón enfocado hasta mover la cruceta.
 - Pruebas del núcleo sin cambios (82 pasan, 1 falla).
 - Agentes: 4 encargos (`r6a`, `r6b`).
+
+### Fase 2 (en curso): datos de la biblioteca
+
+- `library.cpp` escanea carpetas y guarda favoritos, última vez y tiempo jugado en `biblioteca.tsv`. Pruebas en `tests/app_tests.cpp`, que `compilar.ps1 -Pruebas` ya corre junto con la de menús.
+- Corregido en la revisión: la carga de `biblioteca.tsv` descartaba todo, y una ROM con *trainer* recortada leía fuera del archivo (esto último ya pasaba antes).
+- Agentes: 1 encargo (`r7a`).

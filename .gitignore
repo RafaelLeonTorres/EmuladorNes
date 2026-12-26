@@ -15,7 +15,7 @@ Partidas/
 Capturas/
 Portadas/
 config.ini
-biblioteca.ini
+biblioteca.tsv
 tests/capturas/
 
 # Descargas (se pueden volver a bajar)
