@@ -124,6 +124,7 @@ void Ppu::evaluateSprites() {
 
 void Ppu::fetchSprites() {
     oamAddr_ = 0;
+    spriteLineDirty_ = true;
     const int i = (dot - 257) >> 3, step = (dot - 257) & 7;
     if (step == 0 || step == 2) {
         readMem(static_cast<u16>(0x2000 | (v_ & 0x0FFF)));  // lecturas falsas
@@ -170,9 +171,28 @@ void Ppu::fetchExtraSprites() {
     }
 }
 
+void Ppu::buildSpriteLine() {
+    spriteLineDirty_ = false;
+    spriteLine_.fill(0);
+    // Del más al menos prioritario: cada columna se queda con el primer píxel opaco.
+    const auto put = [this](u8 lo, u8 hi, u8 attr, int x, int zero) {
+        for (int c = 0; c < 8 && x + c < kScreenW; ++c) {
+            const int v = ((lo >> (7 - c)) & 1) | (((hi >> (7 - c)) & 1) << 1);
+            u8& cell = spriteLine_[static_cast<std::size_t>(x + c)];
+            if (v && !cell) cell = static_cast<u8>(v | ((attr & 3) << 2) | (attr & 0x20) | zero);
+        }
+    };
+    for (int i = 0; i < spriteCount_; ++i)
+        put(spriteLo_[i], spriteHi_[i], spriteAttr_[i], spriteX_[i], i == 0 && sprite0Line_ ? 0x40 : 0);
+    for (int i = 0; i < extraCount_; ++i) {  // detrás de los 8 reales: menor prioridad
+        const auto k = static_cast<std::size_t>(i);
+        put(extraLo_[k], extraHi_[k], extraAttr_[k], extraX_[k], 0);
+    }
+}
+
 void Ppu::renderPixel() {
     const int px = dot - 1;
-    u8 bg = 0, bgPal = 0, sp = 0, spAttr = 0; bool spZero = false;
+    u8 bg = 0, bgPal = 0, sp = 0;
     if (rendering_) {
         if ((mask_ & 0x08) && (px >= 8 || (mask_ & 0x02))) {
             const u16 bit = static_cast<u16>(0x8000 >> x_);
@@ -180,29 +200,36 @@ void Ppu::renderPixel() {
             bgPal = static_cast<u8>(((shiftAttrLo_ & bit) ? 1 : 0) | ((shiftAttrHi_ & bit) ? 2 : 0));
         }
         if ((mask_ & 0x10) && (px >= 8 || (mask_ & 0x04))) {
-            for (int i = 0; i < spriteCount_; i++) {
-                const int c = px - spriteX_[i];
-                if (c < 0 || c > 7) continue;
-                const u8 v = static_cast<u8>(((spriteLo_[i] >> (7 - c)) & 1) | (((spriteHi_[i] >> (7 - c)) & 1) << 1));
-                if (v) { sp = v; spAttr = spriteAttr_[i]; spZero = i == 0 && sprite0Line_; break; }
-            }
-            for (int i = 0; !sp && i < extraCount_; i++) {  // detrás de los 8 reales: menor prioridad
-                const auto k = static_cast<std::size_t>(i);
-                const int c = px - extraX_[k];
-                if (c < 0 || c > 7) continue;
-                sp = static_cast<u8>(((extraLo_[k] >> (7 - c)) & 1) | (((extraHi_[k] >> (7 - c)) & 1) << 1));
-                if (sp) spAttr = extraAttr_[k];
-            }
+            if (spriteLineDirty_) buildSpriteLine();
+            sp = spriteLine_[static_cast<std::size_t>(px)];
         }
-        if (spZero && bg && px != 255) sprite0Hit_ = true;
+        if ((sp & 0x40) && bg && px != 255) sprite0Hit_ = true;
     }
     u8 entry = 0;
-    if (sp && (!bg || !(spAttr & 0x20))) entry = static_cast<u8>(0x10 | ((spAttr & 3) << 2) | sp);
+    if (sp && (!bg || !(sp & 0x20))) entry = static_cast<u8>(0x10 | (sp & 0x0F));
     else if (bg) entry = static_cast<u8>((bgPal << 2) | bg);
     else if (!rendering_ && (v_ & 0x3F00) == 0x3F00) entry = paletteIndex(v_);
     pixels[scanline * kScreenW + px] = pixelColor(palette_[entry]);
 }
 
+void Ppu::hblankDot() {
+    if (dot <= 320) {
+        if (dot < 257) return;  // punto 0
+        if (dot == 257) {
+            shiftTileRegisters();
+            loadTileRegisters();
+            v_ = static_cast<u16>((v_ & ~0x041F) | (t_ & 0x041F));
+        }
+        fetchSprites();
+        return;
+    }
+    if (dot >= 322 && dot <= 337) shiftTileRegisters();
+    if (dot <= 336) fetchTile();
+    if (dot == 337) loadTileRegisters();
+    if (dot == 337 || dot == 339) readMem(static_cast<u16>(0x2000 | (v_ & 0x0FFF)));
+}
+
+// Se llama 5 millones de veces por segundo emulado: la línea se decide una vez y la zona visible va primero.
 void Ppu::tick() {
     ++dots;
     if (dot == 340) {
@@ -212,23 +239,34 @@ void Ppu::tick() {
     } else {
         ++dot;
     }
-    if (scanline == 261 && dot == 339 && oddFrame_ && rendering_) dot = 340;  // punto que falta en cuadros impares
-    if (scanline == 240 && dot == 0) ++frameCount;
-    if (scanline == 241 && dot == 1) { if (!suppressVbl_) nmiOccurred_ = true; suppressVbl_ = false; }
-    if (scanline == 261 && dot == 1) { nmiOccurred_ = false; sprite0Hit_ = false; spriteOverflow_ = false; }
 
-    const bool visible = scanline < 240;
-    if (rendering_ && (visible || scanline == 261)) {
-        if ((dot >= 2 && dot <= 257) || (dot >= 322 && dot <= 337)) shiftTileRegisters();
-        if (visible && dot >= 1 && dot <= 256) renderPixel();
-        if ((dot >= 1 && dot <= 256) || (dot >= 321 && dot <= 336)) fetchTile();
-        if (dot == 257) { loadTileRegisters(); v_ = static_cast<u16>((v_ & ~0x041F) | (t_ & 0x041F)); }
-        if (dot == 337) loadTileRegisters();
-        if (dot == 337 || dot == 339) readMem(static_cast<u16>(0x2000 | (v_ & 0x0FFF)));
-        if (scanline == 261 && dot >= 280 && dot <= 304) v_ = static_cast<u16>((v_ & ~0x7BE0) | (t_ & 0x7BE0));
-        if (visible && dot >= 1 && dot <= 256) evaluateSprites();
-        if (dot >= 257 && dot <= 320) fetchSprites();
-    } else if (visible && dot >= 1 && dot <= 256) renderPixel();
+    if (scanline < 240) {
+        if (dot >= 1 && dot <= 256) {
+            if (rendering_) {
+                if (dot != 1) shiftTileRegisters();
+                renderPixel();
+                fetchTile();
+                evaluateSprites();
+            } else renderPixel();
+        } else if (rendering_) hblankDot();
+    } else if (scanline == 261) {
+        if (dot == 339 && oddFrame_ && rendering_) dot = 340;  // punto que falta en cuadros impares
+        if (dot == 1) { nmiOccurred_ = false; sprite0Hit_ = false; spriteOverflow_ = false; }
+        if (rendering_) {
+            if (dot >= 1 && dot <= 256) {
+                if (dot != 1) shiftTileRegisters();
+                fetchTile();
+            } else {
+                if (dot >= 280 && dot <= 304) v_ = static_cast<u16>((v_ & ~0x7BE0) | (t_ & 0x7BE0));
+                hblankDot();
+            }
+        }
+    } else if (scanline == 240) {
+        if (dot == 0) ++frameCount;
+    } else if (scanline == 241 && dot == 1) {
+        if (!suppressVbl_) nmiOccurred_ = true;
+        suppressVbl_ = false;
+    }
     rendering_ = (mask_ & 0x18) != 0;  // el efecto sobre el dibujo llega un punto después
 }
 

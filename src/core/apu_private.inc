@@ -62,4 +62,8 @@ u32 frameCycle_ = 0;        // ciclos desde el último reinicio del contador de 
 u8 frameValue_ = 0;         // último valor escrito en $4017
 u8 frameResetIn_ = 0;       // ciclos que faltan para aplicar la escritura de $4017 (0 = nada pendiente)
 std::array<float, 31> pulseTable_{};
+// La mezcla solo se recalcula cuando algún canal cambia de valor (no se guarda en el estado).
+float mix() const;
+mutable float mix_ = 0.0f;
+mutable bool mixDirty_ = true;
 std::array<float, 203> tndTable_{};

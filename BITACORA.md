@@ -66,3 +66,10 @@ Resultados de partida, que ninguna fase debe empeorar:
 - `config.ini` suma `[teclado2]`, `[controles]`, `[atajos]` y `[atajos_mando]`; «ninguno» significa sin asignar.
 - Corregido en la revisión: las combinaciones con LT o RT no se volvían a leer, la captura admitía más de dos botones y una tecla suelta le quitaba la caducidad, y RePág/AvPág dejaron de pasar página.
 - Agentes: 3 encargos (`r11a`, `r11b`).
+
+### Fase 6: rendimiento
+
+- El núcleo pasa de unas 5 veces el tiempo real a 6,5-8 veces (de 292-349 a 386-485 cuadros por segundo con `headless`, según el juego). La meta de 10 veces no se alcanzó.
+- Cambios: compilación con `/Ob3`; los sprites de cada línea se componen una vez; la PPU decide primero la línea; la APU solo recalcula la mezcla cuando cambia un canal; menos divisiones en los mappers.
+- La imagen (1190 cuadros de 5 juegos, con y sin límite de sprites) y el WAV son idénticos a los de antes.
+- PGO daría otro 20-27 % (470-606). No se integra: habría que entrenar `NesEmu.exe` al compilar con una ROM que el repositorio no trae.

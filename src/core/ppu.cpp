@@ -248,6 +248,7 @@ void Ppu::powerOn() {
     spriteLo_.fill(0); spriteHi_.fill(0); spriteAttr_.fill(0); spriteX_.fill(0);
     spriteCount_ = 0;
     extraCount_ = 0;
+    spriteLineDirty_ = true;
     n_ = m_ = oam2Pos_ = oamBuffer_ = 0;
     bugCounter_ = 0;
     inRange_ = evalDone_ = sprite0Next_ = sprite0Line_ = false;
@@ -278,6 +279,7 @@ void Ppu::serialize(StateIO& s) {
     s.io(sprite0Next_); s.io(sprite0Line_);
     s.io(busValue_); s.io(busRefresh_);
     s.io(pixels);
+    spriteLineDirty_ = true;  // al cargar, los planos de sprites son otros
 }
 
 } // namespace nes

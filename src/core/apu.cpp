@@ -27,6 +27,7 @@ void Apu::powerOn() {
     frameCycle_ = 0;
     frameValue_ = 0;
     frameResetIn_ = 0;
+    mixDirty_ = true;
 }
 
 void Apu::reset() {
@@ -55,6 +56,7 @@ u8 Apu::pulseLevel(const Pulse& p) const {
 }
 
 void Apu::quarterFrame() {
+    mixDirty_ = true;
     pulse_[0].env.clock();
     pulse_[1].env.clock();
     noise_.env.clock();
@@ -64,6 +66,7 @@ void Apu::quarterFrame() {
 }
 
 void Apu::halfFrame() {
+    mixDirty_ = true;
     pulse_[0].len.clock();
     pulse_[1].len.clock();
     tri_.len.clock();
@@ -108,17 +111,22 @@ void Apu::tick() {
     if (cycle_ & 1)
         for (Pulse& p : pulse_) {
             if (p.timer) p.timer--;
-            else { p.timer = p.period; p.step = static_cast<u8>((p.step + 1) & 7); }
+            else {
+                p.timer = p.period;
+                p.step = static_cast<u8>((p.step + 1) & 7);
+                if (p.len.count) mixDirty_ = true;  // sin longitud el pulso está mudo en cualquier paso
+            }
         }
     if (tri_.timer) tri_.timer--;
     else {
         tri_.timer = tri_.period;
-        if (tri_.len.count && tri_.linear && tri_.period >= 2) tri_.step = static_cast<u8>((tri_.step + 1) & 31);
+        if (tri_.len.count && tri_.linear && tri_.period >= 2) { tri_.step = static_cast<u8>((tri_.step + 1) & 31); mixDirty_ = true; }
     }
     if (--noise_.timer == 0 || noise_.timer > noise_.period) {   // el segundo caso cubre el arranque en 0
         noise_.timer = noise_.period;
         const u16 bit = (noise_.shift ^ (noise_.shift >> (noise_.shortMode ? 6 : 1))) & 1;
         noise_.shift = (noise_.shift >> 1) | (bit << 14);
+        if (noise_.len.count) mixDirty_ = true;
     }
     tickDmc();
 }
@@ -155,6 +163,7 @@ void Apu::tickDmc() {
         if (dmc_.shift & 1) { if (dmc_.level <= 125) dmc_.level = static_cast<u8>(dmc_.level + 2); }
         else if (dmc_.level >= 2) dmc_.level = static_cast<u8>(dmc_.level - 2);
         dmc_.shift >>= 1;
+        mixDirty_ = true;
     }
     if (--dmc_.bits == 0) {
         dmc_.bits = 8;
@@ -191,6 +200,7 @@ void Apu::writePulse(Pulse& p, int reg, u8 v) {
 }
 
 void Apu::writeRegister(u16 addr, u8 v) {
+    mixDirty_ = true;
     // $4000-$4007: los dos pulsos
     if ((addr & 0xFFF8) == 0x4000) {
         writePulse(pulse_[(addr >> 2) & 1], static_cast<int>(addr & 3), v);
@@ -273,6 +283,14 @@ u8 Apu::readStatus() {
 }
 
 float Apu::output() const {
+    if (mixDirty_) {
+        mix_ = mix();
+        mixDirty_ = false;
+    }
+    return mix_;
+}
+
+float Apu::mix() const {
     const u8 p = static_cast<u8>(pulseLevel(pulse_[0]) + pulseLevel(pulse_[1]));
     // el triángulo entrega su posición actual aunque esté detenido
     const u8 t = tri_.step < 16 ? static_cast<u8>(15 - tri_.step) : static_cast<u8>(tri_.step - 16);
@@ -293,6 +311,7 @@ void Apu::serialize(StateIO& s) {
     s.io(frameResetIn_);
     s.io(frameIrq_);
     s.io(dmcIrq_);
+    mixDirty_ = true;
 }
 
 } // namespace nes

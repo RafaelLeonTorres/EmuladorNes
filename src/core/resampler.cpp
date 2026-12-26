@@ -40,15 +40,12 @@ void Resampler::setRate(double outputHz) {
 }
 
 void Resampler::push(float sample) {
-    groupBuf_[groupIdx_] = sample;
-    groupPos_ += 1.0;
-    if (groupPos_ >= kGroupSize) {
-        float acc = 0.0f;
-        for (int i = 0; i < 8; i++) acc += groupBuf_[i];
-        ring_[writeIdx_] = acc * 0.125f;
+    groupSum_ += sample;
+    if (++groupCount_ == 8) {
+        ring_[writeIdx_] = groupSum_ * 0.125f;
         writeIdx_ = (writeIdx_ + 1) & 255;
-        groupPos_ -= kGroupSize;
-        groupIdx_ = 0;
+        groupSum_ = 0.0f;
+        groupCount_ = 0;
 
         // Avance de fase: cada cruce por 1 emite una muestra de salida.
         // El historial se lee hacia atrás desde writeIdx_, que es justo la muestra recién escrita.
@@ -69,8 +66,6 @@ void Resampler::push(float sample) {
             outQueue_.push_back(static_cast<float>(sum));
         }
         phase_ = nextPhase;
-    } else {
-        groupIdx_++;
     }
 }
 
@@ -94,10 +89,9 @@ void Resampler::drain(std::vector<float>& out) {
 
 void Resampler::clear() {
     ring_.fill(0.0f);
-    groupBuf_.fill(0.0f);
     outQueue_.clear();
-    groupIdx_ = 0;
-    groupPos_ = 0.0;
+    groupSum_ = 0.0f;
+    groupCount_ = 0;
     phase_ = 0.0;
     hpPrevIn_ = hpPrevOut_ = lpPrev_ = 0.0f;
 }

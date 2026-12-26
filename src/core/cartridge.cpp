@@ -4,18 +4,14 @@
 namespace nes {
 
 u8 Mapper::cpuRead(u16 addr, u8 openBus) {
-    if (addr >= 0x6000 && addr <= 0x7FFF) {
-        const u32 size = static_cast<u32>(cart.prgRam.size());
-        return cart.prgRam[(addr - 0x6000) % size];
-    }
     if (addr >= 0x8000) return readPrg(addr);
+    if (addr >= 0x6000) return cart.prgRam[addr - 0x6000u];  // siempre hay al menos 8 KB
     return openBus;
 }
 
 void Mapper::cpuWrite(u16 addr, u8 value) {
     if (addr >= 0x6000 && addr <= 0x7FFF) {
-        const u32 size = static_cast<u32>(cart.prgRam.size());
-        cart.prgRam[(addr - 0x6000) % size] = value;
+        cart.prgRam[addr - 0x6000u] = value;
         return;
     }
     if (addr >= 0x8000) writeRegister(addr, value);
@@ -23,14 +19,16 @@ void Mapper::cpuWrite(u16 addr, u8 value) {
 }
 
 u8 Mapper::ppuRead(u16 addr) {
-    const u32 size = static_cast<u32>(cart.chr.size());
-    return cart.chr[chrOffset(addr & 0x1FFF) % size];
+    std::size_t pos = chrOffset(addr & 0x1FFF);
+    if (pos >= cart.chr.size()) pos %= cart.chr.size();
+    return cart.chr[pos];
 }
 
 void Mapper::ppuWrite(u16 addr, u8 value) {
     if (!cart.chrIsRam) return;
-    const u32 size = static_cast<u32>(cart.chr.size());
-    cart.chr[chrOffset(addr & 0x1FFF) % size] = value;
+    std::size_t pos = chrOffset(addr & 0x1FFF);
+    if (pos >= cart.chr.size()) pos %= cart.chr.size();
+    cart.chr[pos] = value;
 }
 
 void Mapper::serialize(StateIO& s) {

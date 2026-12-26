@@ -4,7 +4,6 @@ private:
     static constexpr int kTaps = 64;             // coeficientes por fase
     static constexpr double kPi = 3.14159265358979323846;
     static constexpr double kInterHz = kCpuHz / 8.0;     // 223721,59 Hz tras el promediador de 8
-    static constexpr double kGroupSize = kCpuHz / kInterHz;  // ~8: tamaño de grupo para la etapa 1
 
     void buildFilters();
 
@@ -12,9 +11,8 @@ private:
     double phaseStep_ = 0.0;   // avance de fase por muestra intermedia (223721.59 Hz)
     double phase_ = 0.0;       // fase actual en [0, kPhaseCount)
 
-    std::array<float, 8> groupBuf_{};  // acumulador del grupo de 8 muestras
-    int groupIdx_ = 0;
-    double groupPos_ = 0.0;            // posición fraccional dentro del grupo (para no acumular error)
+    float groupSum_ = 0.0f;            // etapa 1: promedio de cada 8 muestras (kCpuHz / kInterHz = 8 exacto)
+    int groupCount_ = 0;
 
     std::array<float, 256> ring_{};    // búfer circular a 223721,59 Hz (índice & 255)
     int writeIdx_ = 0;                 // próxima posición de escritura

@@ -45,6 +45,13 @@ void fetchTile();                         // lecturas del fondo en puntos 1-256 
 void evaluateSprites();                   // búsqueda de sprites de la próxima línea (1-256)
 void fetchSprites();                      // patrones de los sprites activos (257-320)
 void renderPixel();                       // mezcla fondo y sprites en el píxel dot-1
+void hblankDot();                         // puntos 257-340: sprites y primeros azulejos de la línea siguiente
+
+// Los sprites de la línea no cambian mientras se dibuja: se componen una vez y cada píxel solo consulta.
+// Cada byte: color (bits 0-1), paleta (2-3), detrás del fondo (5) y si es el sprite 0 (6). 0 = nada.
+void buildSpriteLine();
+std::array<u8, kScreenW> spriteLine_{};
+bool spriteLineDirty_ = true;             // cambiaron los planos; no se guarda en el estado
 
 u32 pixelColor(u8 color) const;           // aplica máscara y énfasis
 using ColorTable = std::array<u32, 512>;  // 8 énfasis x 64 colores

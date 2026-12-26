@@ -53,7 +53,8 @@ protected:
     u8 prgAt(u32 bank, u32 bankSize, u16 addr) const {
         const u32 count = static_cast<u32>(cart.prg.size()) / bankSize;
         if (count == 0) return cart.prg[(addr & (bankSize - 1)) % cart.prg.size()];  // PRG menor que el banco
-        return cart.prg[(bank % count) * bankSize + (addr & (bankSize - 1))];
+        if (bank >= count) bank %= count;  // dividir solo si se sale: esto corre en cada lectura de PRG
+        return cart.prg[bank * bankSize + (addr & (bankSize - 1))];
     }
     u32 prgBanks(u32 bankSize) const { return static_cast<u32>(cart.prg.size()) / bankSize; }
 
