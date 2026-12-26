@@ -23,3 +23,12 @@ Resultados de partida, que ninguna fase debe empeorar:
 | `nestest` | 8991 instrucciones correctas |
 | `tests/suite.sh` | 82 pasan, 1 falla (`mmc3_test_2/6-MMC3_alt`, variante del chip; solo puede pasar una de 5 y 6) |
 | Velocidad sin pantalla (Ryzen 7 5800X3D) | 5,5 veces el tiempo real |
+
+### Fase 1: interfaz base
+
+- Dear ImGui: menú de pausa (Continuar, Guardar, Cargar, Reiniciar, Ajustes, Juegos, Salir) y ajustes (General, Video, Audio). `main.cpp` quedó con el ciclo; la lógica está en `app.cpp`.
+- Opción nueva: pausar si la ventana pierde el foco. El `config.ini` anterior sigue valiendo.
+- Probar menús sin mando: `NesEmu.exe --autotest 30 --pad "leftshoulder+rightshoulder a" juego.nes` (nombres de botón de SDL), con `--shot captura.png` o `--screen games|pause|settings`.
+- Con esa prueba salió un fallo, ya corregido: con mando, A no activaba el botón enfocado hasta mover la cruceta.
+- Pruebas del núcleo sin cambios (82 pasan, 1 falla).
+- Agentes: 4 encargos (`r6a`, `r6b`).
