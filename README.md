@@ -4,6 +4,16 @@ Doble clic en `NesEmu.exe`. Abre el último juego que usaste o, la primera vez, 
 
 Para agregar juegos, copia tus archivos `.nes` en `Roms`, o arrastra uno a la ventana.
 
+![Jugando a CRIMSON REQUIEM](docs/imagenes/juego.png)
+
+| Biblioteca de juegos | Menú de pausa |
+|---|---|
+| ![Biblioteca con la portada de cada juego](docs/imagenes/biblioteca.png) | ![Menú de pausa sobre el juego](docs/imagenes/pausa.png) |
+| **Ranuras de guardado** | **Ajustes de vídeo** |
+| ![Diez ranuras con miniatura y fecha](docs/imagenes/ranuras.png) | ![Opciones de tamaño, proporción y filtro](docs/imagenes/video.png) |
+
+Las imágenes son de CRIMSON REQUIEM, un demo original de NES. El repositorio no trae ROMs.
+
 ## Controles
 
 Conecta el mando Xbox antes o después de abrir el programa: funciona sin configurar nada. Un segundo mando es el jugador 2.
