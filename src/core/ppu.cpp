@@ -198,9 +198,9 @@ u32 Ppu::pixelColor(u8 color) const {
                     if (!(e & kEmfR)) f[0] = 0.84;
                     if (!(e & kEmfG)) f[1] = 0.84;
                     if (!(e & kEmfB)) f[2] = 0.84;
-                    const u32 r = static_cast<u32>((rgb >> 16) & 0xFF) * f[0] + 0.5;
-                    const u32 g = static_cast<u32>((rgb >> 8) & 0xFF) * f[1] + 0.5;
-                    const u32 b = static_cast<u32>(rgb & 0xFF) * f[2] + 0.5;
+                    const u32 r = static_cast<u32>(static_cast<double>((rgb >> 16) & 0xFF) * f[0] + 0.5);
+                    const u32 g = static_cast<u32>(static_cast<double>((rgb >> 8) & 0xFF) * f[1] + 0.5);
+                    const u32 b = static_cast<u32>(static_cast<double>(rgb & 0xFF) * f[2] + 0.5);
                     rgb = 0xFF000000u | (r << 16) | (g << 8) | b;
                 }
                 t[e * 64 + i] = rgb;
@@ -231,7 +231,8 @@ void Ppu::powerOn() {
     shiftPatternLo_ = shiftPatternHi_ = shiftAttrLo_ = shiftAttrHi_ = 0;
     spriteLo_.fill(0); spriteHi_.fill(0); spriteAttr_.fill(0); spriteX_.fill(0);
     spriteCount_ = 0;
-    n_ = m_ = oam2Pos_ = oamBuffer_ = bugCounter_ = 0;
+    n_ = m_ = oam2Pos_ = oamBuffer_ = 0;
+    bugCounter_ = 0;
     inRange_ = evalDone_ = sprite0Next_ = sprite0Line_ = false;
     pixels.fill(0xFF000000u);
 }

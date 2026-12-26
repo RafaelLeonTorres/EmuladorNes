@@ -61,12 +61,12 @@ void Resampler::push(float sample) {
             const double frac = pos - f0;
             const float* t0 = &polyphase_[f0 * kTaps];
             const float* t1 = &polyphase_[(f0 + 1) * kTaps];  // fase 64 == fase 0 desplazada
-            double acc = 0.0;
+            double sum = 0.0;
             for (int t = 0; t < kTaps; t++) {
                 float w = static_cast<float>(t0[t] + (t1[t] - t0[t]) * frac);
-                acc += w * ring_[(writeIdx_ - 1 - t) & 255];
+                sum += w * ring_[(writeIdx_ - 1 - t) & 255];
             }
-            outQueue_.push_back(static_cast<float>(acc));
+            outQueue_.push_back(static_cast<float>(sum));
         }
         phase_ = nextPhase;
     } else {

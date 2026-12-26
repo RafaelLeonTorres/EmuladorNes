@@ -149,7 +149,7 @@ void RomMenu::draw(SDL_Renderer* r, const Input& input, const std::string& messa
             } else {
                 SDL_SetRenderDrawColor(r, 190, 195, 215, 255);
             }
-            SDL_RenderDebugText(r, 32, y, ascii(roms_[static_cast<std::size_t>(i)].name).c_str());
+            SDL_RenderDebugText(r, 32, static_cast<float>(y), ascii(roms_[static_cast<std::size_t>(i)].name).c_str());
         }
     }
 
