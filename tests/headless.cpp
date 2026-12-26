@@ -45,7 +45,7 @@ static u8 buttonOf(char c) {
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     int frames = 1800, stateAt = -1;
-    bool blargg = false, text = false, hash = false;
+    bool blargg = false, text = false, hash = false, noLimit = false;
     std::string wav;
     std::map<int, std::string> shots;
     struct Press { int from, until; u8 buttons; };
@@ -59,6 +59,7 @@ int main(int argc, char** argv) {
         else if (o == "--hash") hash = true;
         else if (o == "--wav") wav = next();
         else if (o == "--statetest") stateAt = std::atoi(next().c_str());
+        else if (o == "--nolimit") noLimit = true;
         else if (o == "--shot") { std::stringstream ss(next()); std::string p; while (std::getline(ss, p, ',')) shots[std::atoi(p.c_str())] = p.substr(p.find('=') + 1); }
         else if (o == "--input") {
             std::stringstream ss(next()); std::string p;
@@ -73,6 +74,7 @@ int main(int argc, char** argv) {
     Nes nes;
     std::string err;
     if (!nes.load(rom, err)) { std::printf("NO CARGA: %s\n", err.c_str()); return 3; }
+    nes.ppu.spriteLimit = !noLimit;  // --nolimit: dibuja también los sprites que el chip descarta
     std::vector<float> audio;
     int resetIn = -1;
     bool asked = false;

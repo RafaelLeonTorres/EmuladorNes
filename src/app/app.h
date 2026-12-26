@@ -35,6 +35,7 @@ public:
     Screen screen = Screen::Games;
     bool running = true;
     bool paused = false;           // pausa con P, sin menú
+    int fps = 0;                   // cuadros emulados en el último segundo (main.cpp)
     bool askExit = false;          // hay que preguntar si salir
     int slot = 1;                  // ranura de estado actual, 1..saves::kSlots
     bool slotsSaving = false;      // la pantalla Slots guarda (true) o carga (false)
@@ -58,6 +59,7 @@ public:
     void openSlots(bool saving);
     void resume(bool loadAuto);              // respuesta de la pantalla Resume; pasa a Playing
     void screenshot();                       // Capturas/<juego> <fecha y hora>.png, con aviso
+    void applyVideo();                       // paleta (Paletas/config.palette) y límite de sprites a la PPU
 
     void rescan();                           // relee Roms y config.romFolders; suelta las portadas
     void showGames();                        // guarda el progreso, reescanea y muestra la biblioteca

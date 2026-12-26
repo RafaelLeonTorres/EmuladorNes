@@ -16,6 +16,7 @@ void begin();                                           // empieza el cuadro de 
 void end(SDL_Renderer* renderer);                       // dibuja la interfaz encima de lo ya dibujado
 bool capturesBack();                                    // desplegable abierto o control en edición: B/Esc es de ImGui
 void drawToast(const std::string& text, bool top);       // aviso abajo a la izquierda, o arriba a la derecha
+void drawFps(int fps);                                   // contador arriba a la izquierda
 
 void drawPauseMenu(App& app);                           // pause.cpp
 void drawExitConfirm(App& app);                         // pause.cpp: pregunta de salida si app.askExit

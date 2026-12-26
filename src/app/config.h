@@ -13,8 +13,16 @@ enum PadIndex { IdxA, IdxB, IdxSelect, IdxStart, IdxUp, IdxDown, IdxLeft, IdxRig
 struct Config {
     int windowScale = 3;          // 1-6
     bool fullscreen = false;
-    bool tvAspect = true;         // píxel 8:7, como en un televisor; false = píxeles cuadrados
-    bool smooth = false;          // filtro lineal
+    int scaleMode = 0;            // 0 ajustar a la ventana, 1 múltiplo entero, 2 estirar
+    int aspect = 0;               // píxel: 0 televisor (8:7), 1 pantalla 4:3, 2 cuadrado
+    int overscan = 0;             // recorte: 0 ninguno, 1 arriba y abajo, 2 los cuatro lados (8 px)
+    int filter = 0;               // 0 píxel exacto, 1 nítido suave, 2 lineal
+    int upscale = 1;              // 1 ninguno, 2 Scale2x, 3 Scale3x
+    bool scanlines = false;       // líneas de televisor
+    bool crtMask = false;         // rejilla de colores de un CRT
+    std::string palette;          // archivo .pal de Paletas/; "" = integrada
+    bool spriteLimit = true;      // el límite real de 8 sprites por línea
+    bool showFps = false;
     float volume = 0.7f;          // 0-1
     int audioLatencyMs = 40;      // 20-200
     float stickDeadzone = 0.5f;   // 0.1-0.9

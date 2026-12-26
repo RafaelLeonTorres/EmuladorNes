@@ -77,10 +77,45 @@ bool Config::load(const std::string& path) {
                 if (parseInt(value, i)) windowScale = std::clamp(i, 1, 6);
             } else if (key == "pantalla_completa") {
                 if (parseBool(value, b)) fullscreen = b;
-            } else if (key == "aspecto_tv") {
-                if (parseBool(value, b)) tvAspect = b;
-            } else if (key == "suavizado") {
-                if (parseBool(value, b)) smooth = b;
+            } else if (key == "ajuste") {
+                const std::string v = lower(value);
+                if (v == "ajustar") scaleMode = 0;
+                else if (v == "entero") scaleMode = 1;
+                else if (v == "estirar") scaleMode = 2;
+            } else if (key == "aspecto") {
+                const std::string v = lower(value);
+                if (v == "tv") aspect = 0;
+                else if (v == "4:3") aspect = 1;
+                else if (v == "cuadrado") aspect = 2;
+            } else if (key == "recorte") {
+                const std::string v = lower(value);
+                if (v == "no") overscan = 0;
+                else if (v == "vertical") overscan = 1;
+                else if (v == "todo") overscan = 2;
+            } else if (key == "filtro") {
+                const std::string v = lower(value);
+                if (v == "exacto") filter = 0;
+                else if (v == "nitido") filter = 1;
+                else if (v == "lineal") filter = 2;
+            } else if (key == "escalador") {
+                const std::string v = lower(value);
+                if (v == "no") upscale = 1;
+                else if (v == "scale2x") upscale = 2;
+                else if (v == "scale3x") upscale = 3;
+            } else if (key == "lineas_tv") {
+                if (parseBool(value, b)) scanlines = b;
+            } else if (key == "mascara_crt") {
+                if (parseBool(value, b)) crtMask = b;
+            } else if (key == "limite_sprites") {
+                if (parseBool(value, b)) spriteLimit = b;
+            } else if (key == "mostrar_fps") {
+                if (parseBool(value, b)) showFps = b;
+            } else if (key == "paleta") {
+                palette = value;
+            } else if (key == "aspecto_tv") {  // clave antigua: true = televisor, false = cuadrado
+                if (parseBool(value, b)) aspect = b ? 0 : 2;
+            } else if (key == "suavizado") {   // clave antigua: true = lineal, false = exacto
+                if (parseBool(value, b)) filter = b ? 2 : 0;
             }
         } else if (section == "audio") {
             if (key == "volumen") {
@@ -157,8 +192,21 @@ bool Config::save(const std::string& path) const {
     out << "; Video\n[video]\n";
     out << "escala = " << windowScale << '\n';
     out << "pantalla_completa = " << (fullscreen ? "si" : "no") << '\n';
-    out << "aspecto_tv = " << (tvAspect ? "si" : "no") << '\n';
-    out << "suavizado = " << (smooth ? "si" : "no") << "\n\n";
+    static const char* kScaleMode[3] = {"ajustar", "entero", "estirar"};
+    static const char* kAspect[3] = {"tv", "4:3", "cuadrado"};
+    static const char* kOverscan[3] = {"no", "vertical", "todo"};
+    static const char* kFilter[3] = {"exacto", "nitido", "lineal"};
+    static const char* kUpscale[3] = {"no", "scale2x", "scale3x"};
+    out << "ajuste = " << kScaleMode[scaleMode] << '\n';
+    out << "aspecto = " << kAspect[aspect] << '\n';
+    out << "recorte = " << kOverscan[overscan] << '\n';
+    out << "filtro = " << kFilter[filter] << '\n';
+    out << "escalador = " << kUpscale[upscale - 1] << '\n';
+    out << "lineas_tv = " << (scanlines ? "si" : "no") << '\n';
+    out << "mascara_crt = " << (crtMask ? "si" : "no") << '\n';
+    out << "paleta = " << palette << '\n';
+    out << "limite_sprites = " << (spriteLimit ? "si" : "no") << '\n';
+    out << "mostrar_fps = " << (showFps ? "si" : "no") << "\n\n";
 
     out << "; Audio\n[audio]\n";
     out << "volumen = " << static_cast<int>(volume * 100.0f + 0.5f) << '\n';

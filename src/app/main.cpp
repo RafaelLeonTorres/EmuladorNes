@@ -39,6 +39,7 @@ void drawFrame(App& app) {
     SDL_RenderClear(app.renderer);
     if (app.screen != Screen::Games && app.nes.loaded()) app.video.draw(app.nes.framebuffer(), app.config);
     ui::begin();
+    if (app.config.showFps && app.screen == Screen::Playing && app.fps > 0) ui::drawFps(app.fps);
     if (app.screen == Screen::Games) ui::drawLibrary(app);
     else if (app.screen == Screen::PauseMenu) ui::drawPauseMenu(app);
     else if (app.screen == Screen::Settings) ui::drawSettings(app);
@@ -52,6 +53,24 @@ void drawFrame(App& app) {
     ui::end(app.renderer);
 }
 
+// Cuadros emulados por segundo. Fuera del juego se reinicia la cuenta: al volver no marca 0.
+void countFps(App& app, int frames) {
+    static Uint64 since = SDL_GetTicks();
+    static int count = 0;
+    const Uint64 now = SDL_GetTicks();
+    if (app.screen != Screen::Playing || app.paused) {
+        since = now;
+        count = 0;
+        return;
+    }
+    count += frames;
+    if (const Uint64 ms = now - since; ms >= 1000) {
+        app.fps = static_cast<int>((static_cast<Uint64>(count) * 1000 + ms / 2) / ms);
+        since = now;
+        count = 0;
+    }
+}
+
 // Un paso del ciclo, sin presentar: eventos, mando, acciones, emulación y dibujo.
 void step(App& app, int frames) {
     pollEvents(app);
@@ -59,6 +78,7 @@ void step(App& app, int frames) {
     app.takeDialogFolders();
     app.handleActions();
     if (app.screen == Screen::Playing && !app.paused) app.emulate(frames);
+    countFps(app, frames);
     drawFrame(app);
 }
 
@@ -156,7 +176,8 @@ int main(int argc, char** argv) {
         app.base = SDL_GetBasePath();   // ya termina en separador
         if (!app.config.load(app.base + "config.ini")) app.config.save(app.base + "config.ini");
 
-        const int width = (app.config.tvAspect ? 256 * app.config.windowScale * 8 / 7 : 256 * app.config.windowScale);
+        const double pixel = app.config.aspect == 0 ? 8.0 / 7.0 : app.config.aspect == 1 ? 1.25 : 1.0;  // ancho
+        const int width = static_cast<int>(256 * app.config.windowScale * pixel);
         const int height = 240 * app.config.windowScale;
         const Uint32 flags = SDL_WINDOW_RESIZABLE
                            | (app.config.fullscreen ? SDL_WINDOW_FULLSCREEN : 0)
@@ -172,6 +193,7 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (!app.audio.open(app.config.audioLatencyMs)) { /* sigue sin sonido */ }
+        app.applyVideo();
         app.library.loadData(app.base + "biblioteca.tsv");
         app.rescan();
 
@@ -192,6 +214,7 @@ int main(int argc, char** argv) {
                 pollEvents(app);
                 app.input.update();
                 app.emulate(1);  // el mismo camino que al jugar: cuenta el tiempo y saca la portada
+                countFps(app, 1);
                 drawFrame(app);
                 SDL_RenderPresent(app.renderer);
                 discarded.clear();

@@ -47,6 +47,10 @@ void fetchSprites();                      // patrones de los sprites activos (25
 void renderPixel();                       // mezcla fondo y sprites en el píxel dot-1
 
 u32 pixelColor(u8 color) const;           // aplica máscara y énfasis
+using ColorTable = std::array<u32, 512>;  // 8 énfasis x 64 colores
+static ColorTable expandColors(const u32* base64);
+static const ColorTable& builtinColors();
+ColorTable colors_ = builtinColors();     // opción: no se guarda en el estado
 bool drawing() const { return rendering_ && (scanline < 240 || scanline == 261); }
 
 // Estado del fondo en vuelo
@@ -71,3 +75,8 @@ bool sprite0Line_ = false;                // sprite 0 activo en esta línea
 // Planos de los sprites activos en la línea actual
 u8 spriteCount_ = 0;
 std::array<u8, 8> spriteLo_{}, spriteHi_{}, spriteAttr_{}, spriteX_{};
+
+// Sin límite de 8 (spriteLimit = false): los que el chip descarta. No se guardan en el estado.
+void fetchExtraSprites();                 // en el punto 320, tras fetchSprites
+std::array<u8, 56> extraLo_{}, extraHi_{}, extraAttr_{}, extraX_{};
+int extraCount_ = 0;

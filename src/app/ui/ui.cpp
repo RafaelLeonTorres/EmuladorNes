@@ -76,6 +76,14 @@ bool capturesBack() {
         || ImGui::IsAnyItemActive();
 }
 
+void drawFps(int fps) {
+    const std::string text = std::to_string(fps) + " FPS";
+    const ImVec2 origin = ImGui::GetMainViewport()->WorkPos;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    dl->AddText(ImVec2(origin.x + 9.0f, origin.y + 7.0f), IM_COL32(0, 0, 0, 255), text.c_str());  // sombra
+    dl->AddText(ImVec2(origin.x + 8.0f, origin.y + 6.0f), IM_COL32(255, 255, 255, 255), text.c_str());
+}
+
 void drawToast(const std::string& text, bool top) {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const ImVec2 pos = top ? ImVec2(vp->WorkPos.x + vp->WorkSize.x - 16.0f, vp->WorkPos.y + 16.0f)

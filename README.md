@@ -29,7 +29,9 @@ Conecta el mando Xbox antes o después de abrir el programa: funciona sin config
 
 `config.ini` se crea la primera vez. Ciérralo todo antes de editarlo: el programa lo vuelve a escribir al salir.
 
-- `escala`: tamaño de la ventana (1 a 6). `aspecto_tv = no` usa píxeles cuadrados. `suavizado = si` difumina la imagen.
+- `escala`: tamaño de la ventana (1 a 6).
+- Imagen, también en Ajustes > Video: `ajuste` (ajustar, entero, estirar), `aspecto` (tv, 4:3, cuadrado), `recorte` (no, vertical, todo), `filtro` (exacto, nitido, lineal), `escalador` (no, scale2x, scale3x), `lineas_tv`, `mascara_crt`, `limite_sprites` y `mostrar_fps`.
+- `paleta`: nombre de un archivo `.pal` (192 o 1536 bytes) que pongas en la carpeta `Paletas`. Vacío usa la integrada.
 - `volumen` (0 a 100). `latencia_ms`: si el sonido se corta, súbelo a 60 u 80.
 - `[mando]` y `[teclado]`: cada botón se puede cambiar. Los nombres válidos están en el archivo.
 

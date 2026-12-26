@@ -26,6 +26,12 @@ public:
     int dot = 0;                                      // 0-340
     u64 dots = 0;                                     // puntos desde el encendido; se pasa a Mapper::ppuAddress
 
+    // Opciones de dibujo: no cambian el comportamiento del chip ni forman parte del estado guardado.
+    bool spriteLimit = true;  // false: dibuja también los sprites que el chip descarta (menos parpadeo)
+    // Colores de salida: 192 bytes (64 RGB, el énfasis se calcula), 1536 (512 RGB) o vacío = integrados.
+    // false (y no cambia nada) si el tamaño es otro.
+    bool setPalette(const std::vector<u8>& pal);
+
 private:
     Mapper* mapper_ = nullptr;
     std::array<u8, 4096> vram_{};    // nametables: 2 KB normales; 4 KB si FourScreen

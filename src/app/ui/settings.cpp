@@ -1,11 +1,32 @@
 // Pantalla de ajustes.
 #include "ui.h"
 #include "../app.h"
+#include "../files.h"
 #include <imgui.h>
 #include <algorithm>
 #include <cstddef>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
 
 namespace nes::ui {
+namespace {
+
+// Archivos .pal de una carpeta, ordenados por nombre.
+std::vector<std::string> paletteFiles(const std::string& folder) {
+    std::vector<std::string> names;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(toPath(folder), ec), end; !ec && it != end; it.increment(ec)) {
+        std::string ext = toUtf8(it->path().extension());
+        for (char& ch : ext) ch = static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch - 'A' + 'a' : ch);
+        if (ext == ".pal") names.push_back(toUtf8(it->path().filename()));
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+} // namespace
 
 void drawSettings(App& app) {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
@@ -14,10 +35,13 @@ void drawSettings(App& app) {
     const float scale = ImGui::GetStyle().FontScaleDpi;
     ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(std::min(560.0f * scale, vp->Size.x - 32.0f),
-                                    std::min(440.0f * scale, vp->Size.y - 32.0f)), ImGuiCond_Always);
+                                    std::min(560.0f * scale, vp->Size.y - 32.0f)), ImGuiCond_Always);
 
     ImGui::Begin("Ajustes", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     if (ImGui::IsWindowAppearing()) ImGui::SetWindowFocus();
+
+    static std::vector<std::string> palettes;
+    if (ImGui::IsWindowAppearing()) palettes = paletteFiles(app.base + "Paletas");
 
     Config& c = app.config;
 
@@ -33,8 +57,27 @@ void drawSettings(App& app) {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Video")) {
-            ImGui::Checkbox("Aspecto de televisor (8:7)", &c.tvAspect);
-            ImGui::Checkbox("Suavizado", &c.smooth);
+            ImGui::Combo("Tamaño", &c.scaleMode, "Ajustar a la ventana\0Múltiplo entero\0Estirar\0");
+            ImGui::Combo("Proporción", &c.aspect, "Televisor (8:7)\0""4:3\0Píxel cuadrado\0");
+            ImGui::Combo("Recortar bordes", &c.overscan, "No\0Arriba y abajo\0Los cuatro lados\0");
+            ImGui::Combo("Filtro", &c.filter, "Píxel exacto\0Nítido suave\0Lineal\0");
+            int up = c.upscale - 1;
+            if (ImGui::Combo("Escalador", &up, "Ninguno\0Scale2x\0Scale3x\0")) c.upscale = up + 1;
+            ImGui::Checkbox("Líneas de televisor", &c.scanlines);
+            ImGui::Checkbox("Máscara CRT", &c.crtMask);
+            const char* current = c.palette.empty() ? "Integrada" : c.palette.c_str();
+            if (ImGui::BeginCombo("Paleta", current)) {
+                if (ImGui::Selectable("Integrada", c.palette.empty())) { c.palette.clear(); app.applyVideo(); }
+                for (const std::string& name : palettes)
+                    if (ImGui::Selectable(name.c_str(), name == c.palette)) { c.palette = name; app.applyVideo(); }
+                ImGui::EndCombo();
+            }
+            bool noLimit = !c.spriteLimit;
+            if (ImGui::Checkbox("Quitar el límite de 8 sprites (menos parpadeo)", &noLimit)) {
+                c.spriteLimit = !noLimit;
+                app.applyVideo();
+            }
+            ImGui::Checkbox("Mostrar FPS", &c.showFps);
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Audio")) {

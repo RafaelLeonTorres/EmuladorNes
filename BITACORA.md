@@ -50,3 +50,11 @@ Resultados de partida, que ninguna fase debe empeorar:
 - Corregido: elegir en la biblioteca el juego ya abierto lo reiniciaba.
 - El guion `--pad` admite `key:F6` para probar atajos de teclado.
 - Agentes: 2 encargos (`r9a`). La pantalla de ranuras salió descuadrada y la rehice en la revisión.
+
+### Fase 4: escalado y vídeo
+
+- Ajustes > Video: ajustar, múltiplo entero o estirar; proporción 8:7, 4:3 o píxel cuadrado; recorte de bordes; píxel exacto, nítido suave o lineal; Scale2x y Scale3x; líneas de televisor y máscara CRT.
+- Paletas `.pal` (192 o 1536 bytes) en `Paletas\`, opción de quitar el límite de 8 sprites y contador de FPS. `aspecto_tv` y `suavizado` del `config.ini` anterior se siguen leyendo.
+- Corregido en la revisión: Scale2x leía el vecino equivocado, a Scale3x le sobraba una condición en las esquinas y el modo entero salía a 2× en la ventana por defecto.
+- `app.cpp` pasaba de 350 líneas: partidas y capturas están ahora en `app_states.cpp`.
+- Agentes: 2 encargos (`r10a`).

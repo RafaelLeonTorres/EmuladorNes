@@ -181,34 +181,50 @@ void Ppu::writeRegister(u16 addr, u8 value) {
 // ---- color: máscara y énfasis (8 énfasis × 64 entradas) ----
 
 u32 Ppu::pixelColor(u8 color) const {
+    return colors_[((mask_ & 0xE0) << 1) | (color & ((mask_ & 1) ? 0x30 : 0x3F))];
+}
+
+Ppu::ColorTable Ppu::expandColors(const u32* base64) {
     constexpr int kEmfR = 1, kEmfG = 2, kEmfB = 4;  // rojo = bit 0, verde = 1, azul = 2
-    static const std::array<u32, 512> table = [] {
-        static const u32 base64[64] = {
-            0x626262,0x001FB2,0x2404C8,0x5200B2,0x730076,0x800024,0x730B00,0x522800,0x244400,0x005700,0x005C00,0x005324,0x003C76,0x000000,0x000000,0x000000,
-            0xABABAB,0x0D57FF,0x4B30FF,0x8A13FF,0xBC08D6,0xD21269,0xC72E00,0x9D5400,0x607B00,0x209800,0x00A300,0x009942,0x007DB4,0x000000,0x000000,0x000000,
-            0xFFFFFF,0x53AEFF,0x9085FF,0xD365FF,0xFF57FF,0xFF5DCF,0xFF7757,0xFA9E00,0xBDC700,0x7AE700,0x43F611,0x26EF7E,0x2CD5F6,0x4E4E4E,0x000000,0x000000,
-            0xFFFFFF,0xB6E1FF,0xCED1FF,0xE9C3FF,0xFFBCFF,0xFFBDF4,0xFFC6C3,0xFFD59A,0xE9E681,0xCEF481,0xB6FB9A,0xA9FAC3,0xA9F0F4,0xB8B8B8,0x000000,0x000000
-        };
-        std::array<u32, 512> t{};
-        for (int e = 0; e < 8; ++e) {
-            for (int i = 0; i < 64; ++i) {
-                u32 rgb = base64[i] | 0xFF000000u;
-                if ((i & 0x0F) < 0x0E && e != 0) {  // las dos columnas oscuras de cada fila no reciben énfasis
-                    double f[3] = { 1.0, 1.0, 1.0 };  // rojo, verde, azul
-                    if (!(e & kEmfR)) f[0] = 0.84;
-                    if (!(e & kEmfG)) f[1] = 0.84;
-                    if (!(e & kEmfB)) f[2] = 0.84;
-                    const u32 r = static_cast<u32>(static_cast<double>((rgb >> 16) & 0xFF) * f[0] + 0.5);
-                    const u32 g = static_cast<u32>(static_cast<double>((rgb >> 8) & 0xFF) * f[1] + 0.5);
-                    const u32 b = static_cast<u32>(static_cast<double>(rgb & 0xFF) * f[2] + 0.5);
-                    rgb = 0xFF000000u | (r << 16) | (g << 8) | b;
-                }
-                t[e * 64 + i] = rgb;
+    ColorTable t{};
+    for (int e = 0; e < 8; ++e) {
+        for (int i = 0; i < 64; ++i) {
+            u32 rgb = base64[i] | 0xFF000000u;
+            if ((i & 0x0F) < 0x0E && e != 0) {  // las dos columnas oscuras de cada fila no reciben énfasis
+                double f[3] = { 1.0, 1.0, 1.0 };  // rojo, verde, azul
+                if (!(e & kEmfR)) f[0] = 0.84;
+                if (!(e & kEmfG)) f[1] = 0.84;
+                if (!(e & kEmfB)) f[2] = 0.84;
+                const u32 r = static_cast<u32>(static_cast<double>((rgb >> 16) & 0xFF) * f[0] + 0.5);
+                const u32 g = static_cast<u32>(static_cast<double>((rgb >> 8) & 0xFF) * f[1] + 0.5);
+                const u32 b = static_cast<u32>(static_cast<double>(rgb & 0xFF) * f[2] + 0.5);
+                rgb = 0xFF000000u | (r << 16) | (g << 8) | b;
             }
+            t[static_cast<std::size_t>(e * 64 + i)] = rgb;
         }
-        return t;
-    }();
-    return table[((mask_ & 0xE0) << 1) | (color & ((mask_ & 1) ? 0x30 : 0x3F))];
+    }
+    return t;
+}
+
+const Ppu::ColorTable& Ppu::builtinColors() {
+    static const u32 base64[64] = {
+        0x626262,0x001FB2,0x2404C8,0x5200B2,0x730076,0x800024,0x730B00,0x522800,0x244400,0x005700,0x005C00,0x005324,0x003C76,0x000000,0x000000,0x000000,
+        0xABABAB,0x0D57FF,0x4B30FF,0x8A13FF,0xBC08D6,0xD21269,0xC72E00,0x9D5400,0x607B00,0x209800,0x00A300,0x009942,0x007DB4,0x000000,0x000000,0x000000,
+        0xFFFFFF,0x53AEFF,0x9085FF,0xD365FF,0xFF57FF,0xFF5DCF,0xFF7757,0xFA9E00,0xBDC700,0x7AE700,0x43F611,0x26EF7E,0x2CD5F6,0x4E4E4E,0x000000,0x000000,
+        0xFFFFFF,0xB6E1FF,0xCED1FF,0xE9C3FF,0xFFBCFF,0xFFBDF4,0xFFC6C3,0xFFD59A,0xE9E681,0xCEF481,0xB6FB9A,0xA9FAC3,0xA9F0F4,0xB8B8B8,0x000000,0x000000
+    };
+    static const ColorTable table = expandColors(base64);
+    return table;
+}
+
+bool Ppu::setPalette(const std::vector<u8>& pal) {
+    if (pal.empty()) { colors_ = builtinColors(); return true; }
+    if (pal.size() != 192 && pal.size() != 1536) return false;  // .pal de 64 o de 512 colores RGB
+    ColorTable t{};
+    for (std::size_t i = 0; i < pal.size() / 3; ++i)
+        t[i] = 0xFF000000u | static_cast<u32>(pal[i * 3]) << 16 | static_cast<u32>(pal[i * 3 + 1]) << 8 | pal[i * 3 + 2];
+    colors_ = pal.size() == 192 ? expandColors(t.data()) : t;
+    return true;
 }
 
 // ---- encendido ----
@@ -231,6 +247,7 @@ void Ppu::powerOn() {
     shiftPatternLo_ = shiftPatternHi_ = shiftAttrLo_ = shiftAttrHi_ = 0;
     spriteLo_.fill(0); spriteHi_.fill(0); spriteAttr_.fill(0); spriteX_.fill(0);
     spriteCount_ = 0;
+    extraCount_ = 0;
     n_ = m_ = oam2Pos_ = oamBuffer_ = 0;
     bugCounter_ = 0;
     inRange_ = evalDone_ = sprite0Next_ = sprite0Line_ = false;

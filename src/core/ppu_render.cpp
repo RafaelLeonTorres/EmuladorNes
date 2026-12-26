@@ -2,6 +2,17 @@
 #include "ppu.h"
 
 namespace nes {
+namespace {
+
+// Volteo horizontal: invierte el ORDEN de los 8 bits, no su valor.
+u8 reverseBits(u8 bits) {
+    u8 r = 0;
+    for (int k = 0; k < 8; ++k)
+        if (bits & (1u << k)) r |= static_cast<u8>(1u << (7 - k));
+    return r;
+}
+
+} // namespace
 
 void Ppu::incrementX() {
     if ((v_ & 0x1F) == 31) { v_ &= 0xFFE0; v_ ^= 0x0400; }
@@ -126,18 +137,36 @@ void Ppu::fetchSprites() {
         if (h == 16) addr = ((tile & 1) << 12) + (tile & 0xFE) * 16 + (row >= 8 ? 16 : 0) + (row & 7);
         else addr = ((ctrl_ & 8) << 9) + tile * 16 + row;
         u8 bits = readMem(static_cast<u16>(addr + (step == 6 ? 8 : 0)));
-        if (attr & 0x40) {  // horizontal: invierte el ORDEN de los 8 bits, no su valor
-            u8 r = 0;
-            for (int k = 0; k < 8; ++k)
-                if (bits & (1u << k)) r |= static_cast<u8>(1u << (7 - k));
-            bits = r;
-        }
+        if (attr & 0x40) bits = reverseBits(bits);
         (step == 4 ? spriteLo_ : spriteHi_)[i] = bits;
         spriteAttr_[i] = attr; spriteX_[i] = oam2_[i * 4 + 3];
     }
     if (dot == 320) {
         spriteCount_ = scanline == 261 ? 0 : spriteCountNext_;
         sprite0Line_ = scanline != 261 && sprite0Next_;
+        fetchExtraSprites();
+    }
+}
+
+// Lee los patrones con ppuRead directo, sin avisar al mapper: así no cambia la temporización
+// de las IRQ (MMC3 cuenta las subidas de A12).
+void Ppu::fetchExtraSprites() {
+    extraCount_ = 0;
+    if (spriteLimit || scanline == 261 || spriteCount_ < 8) return;
+    const int h = (ctrl_ & 0x20) ? 16 : 8;
+    int inRange = 0;
+    for (int n = 0; n < 64; ++n) {
+        int row = scanline - oam[static_cast<std::size_t>(n * 4)];
+        if (row < 0 || row >= h || ++inRange <= 8) continue;  // los 8 primeros ya están en la lista normal
+        const u8 tile = oam[static_cast<std::size_t>(n * 4 + 1)], attr = oam[static_cast<std::size_t>(n * 4 + 2)];
+        if (attr & 0x80) row = h - 1 - row;
+        const int addr = h == 16 ? ((tile & 1) << 12) + (tile & 0xFE) * 16 + (row >= 8 ? 16 : 0) + (row & 7)
+                                 : ((ctrl_ & 8) << 9) + tile * 16 + row;
+        u8 lo = mapper_->ppuRead(static_cast<u16>(addr)), hi = mapper_->ppuRead(static_cast<u16>(addr + 8));
+        if (attr & 0x40) { lo = reverseBits(lo); hi = reverseBits(hi); }
+        const auto i = static_cast<std::size_t>(extraCount_++);
+        extraLo_[i] = lo; extraHi_[i] = hi; extraAttr_[i] = attr;
+        extraX_[i] = oam[static_cast<std::size_t>(n * 4 + 3)];
     }
 }
 
@@ -150,13 +179,21 @@ void Ppu::renderPixel() {
             bg = static_cast<u8>(((shiftPatternLo_ & bit) ? 1 : 0) | ((shiftPatternHi_ & bit) ? 2 : 0));
             bgPal = static_cast<u8>(((shiftAttrLo_ & bit) ? 1 : 0) | ((shiftAttrHi_ & bit) ? 2 : 0));
         }
-        if ((mask_ & 0x10) && (px >= 8 || (mask_ & 0x04)))
+        if ((mask_ & 0x10) && (px >= 8 || (mask_ & 0x04))) {
             for (int i = 0; i < spriteCount_; i++) {
                 const int c = px - spriteX_[i];
                 if (c < 0 || c > 7) continue;
                 const u8 v = static_cast<u8>(((spriteLo_[i] >> (7 - c)) & 1) | (((spriteHi_[i] >> (7 - c)) & 1) << 1));
                 if (v) { sp = v; spAttr = spriteAttr_[i]; spZero = i == 0 && sprite0Line_; break; }
             }
+            for (int i = 0; !sp && i < extraCount_; i++) {  // detrás de los 8 reales: menor prioridad
+                const auto k = static_cast<std::size_t>(i);
+                const int c = px - extraX_[k];
+                if (c < 0 || c > 7) continue;
+                sp = static_cast<u8>(((extraLo_[k] >> (7 - c)) & 1) | (((extraHi_[k] >> (7 - c)) & 1) << 1));
+                if (sp) spAttr = extraAttr_[k];
+            }
+        }
         if (spZero && bg && px != 255) sprite0Hit_ = true;
     }
     u8 entry = 0;
