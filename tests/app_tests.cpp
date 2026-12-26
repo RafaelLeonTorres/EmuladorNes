@@ -1,5 +1,6 @@
 // Pruebas de los datos de la aplicación, sin ventana. Devuelve 0 si todo pasa.
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -8,10 +9,12 @@
 #include <vector>
 #include "../src/app/config.h"
 #include "../src/app/files.h"
+#include "../src/app/input.h"
 #include "../src/app/library.h"
 #include "../src/app/saves.h"
 #include "../src/app/scaling.h"
 #include "../src/core/mapper.h"
+#include "../src/core/nes.h"
 #include "../src/core/ppu.h"
 
 using namespace nes;
@@ -104,6 +107,7 @@ static void testConfig() {
     CHECK(r.load(toUtf8(file)));
     CHECK(r.confirmExit && !r.startInLibrary && !r.libraryGrid && r.librarySort == 2);
     CHECK(r.romFolders == c.romFolders);
+    CHECK(r.hotKeys == Config{}.hotKeys && r.hotPad == Config{}.hotPad && r.keys2 == Config{}.keys2);
     CHECK(!r.autoSave);
     std::ofstream(file, std::ios::binary) << "\xEF\xBB\xBF[general]\nconfirmar_salida = si\n";  // con BOM
     Config b;
@@ -123,11 +127,201 @@ static void testConfig() {
     CHECK(w.load(toUtf8(file)));
     CHECK(w.scaleMode == 1 && w.aspect == 1 && w.overscan == 2 && w.filter == 1 && w.upscale == 3);
     CHECK(w.scanlines && w.crtMask && w.showFps && !w.spriteLimit && w.palette == v.palette);
+    Config k;  // controles: sin asignar, combinaciones y segundo teclado
+    k.keys[IdxSelect] = SDL_SCANCODE_UNKNOWN;
+    k.pad[IdxTurboB] = SDL_GAMEPAD_BUTTON_INVALID;
+    k.keys2[IdxA] = SDL_SCANCODE_KP_1;
+    k.swapPads = k.allowOpposite = true;
+    k.turboHz = 30;
+    k.hotKeys[HotMenu] = SDL_SCANCODE_F1;
+    k.hotKeys[HotFast] = SDL_SCANCODE_UNKNOWN;
+    k.hotPad[HotMenu] = 0;
+    k.hotPad[HotShot] = kPadRT | padBit(SDL_GAMEPAD_BUTTON_GUIDE);
+    CHECK(k.save(toUtf8(file)));
+    Config m;
+    CHECK(m.load(toUtf8(file)));
+    CHECK(m.keys == k.keys && m.pad == k.pad && m.keys2 == k.keys2 && m.hotKeys == k.hotKeys && m.hotPad == k.hotPad);
+    CHECK(m.swapPads && m.allowOpposite && m.turboHz == 30);
     std::ofstream(file, std::ios::binary) << "[video]\naspecto_tv = no\nsuavizado = si\n";  // claves antiguas
     Config old;
     CHECK(old.load(toUtf8(file)) && old.aspect == 2 && old.filter == 2);
     std::error_code ec;
     fs::remove(file, ec);
+}
+
+// La entrada con un mando virtual y el teclado de SDL escrito a mano.
+static void testInput() {
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    if (!SDL_Init(SDL_INIT_GAMEPAD)) { CHECK(!"SDL_Init"); return; }
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    SDL_Joystick* joy = SDL_OpenJoystick(id);
+    CHECK(joy != nullptr);
+    for (int a = 0; a < SDL_GAMEPAD_AXIS_COUNT; ++a)  // un gatillo suelto vale -32768
+        SDL_SetJoystickVirtualAxis(joy, a, a >= SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? -32768 : 0);
+    {
+        Config c;
+        Input input(c);
+        SDL_Event added{};
+        added.type = SDL_EVENT_GAMEPAD_ADDED;
+        added.gdevice.which = id;
+        input.handleEvent(added);
+        CHECK(input.padCount() == 1);
+        bool* keys = const_cast<bool*>(SDL_GetKeyboardState(nullptr));  // SDL no tiene teclado virtual
+        auto step = [&] { SDL_UpdateGamepads(); input.update(); };
+        auto pad = [&](SDL_GamepadButton b, bool down) { SDL_SetJoystickVirtualButton(joy, b, down); };
+        auto trigger = [&](SDL_GamepadAxis a, bool down) {
+            SDL_SetJoystickVirtualAxis(joy, a, static_cast<Sint16>(down ? 32767 : -32768));
+        };
+
+        pad(SDL_GAMEPAD_BUTTON_SOUTH, true);
+        step();
+        CHECK(input.buttons(0) == BtnA && input.buttons(1) == 0);
+        c.swapPads = true;
+        step();
+        CHECK(input.buttons(0) == 0 && input.buttons(1) == BtnA);
+        c.swapPads = false;
+        pad(SDL_GAMEPAD_BUTTON_SOUTH, false);
+
+        pad(SDL_GAMEPAD_BUTTON_DPAD_UP, true);
+        pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
+        step();
+        CHECK(input.buttons(0) == 0);  // arriba+abajo no pasa
+        c.allowOpposite = true;
+        step();
+        CHECK(input.buttons(0) == (BtnUp | BtnDown));
+        c.allowOpposite = false;
+        pad(SDL_GAMEPAD_BUTTON_DPAD_UP, false);
+        pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN, false);
+
+        c.keys2[IdxA] = SDL_SCANCODE_KP_1;
+        keys[SDL_SCANCODE_KP_1] = true;
+        step();
+        CHECK(input.buttons(0) == 0 && input.buttons(1) == BtnA);
+        keys[SDL_SCANCODE_KP_1] = false;
+
+        pad(SDL_GAMEPAD_BUTTON_EAST, true);  // turbo A
+        for (const int hz : {10, 15, 30}) {
+            c.turboHz = hz;
+            int on = 0;
+            for (int i = 0; i < 60; ++i) {
+                step();
+                if (input.buttons(0) & BtnA) ++on;
+            }
+            CHECK(on >= 28 && on <= 32);  // encendido la mitad del tiempo
+            int presses = 0;
+            bool last = (input.buttons(0) & BtnA) != 0;
+            for (int i = 0; i < 60; ++i) {
+                step();
+                const bool now = (input.buttons(0) & BtnA) != 0;
+                if (now && !last) ++presses;
+                last = now;
+            }
+            CHECK(presses >= hz - 1 && presses <= hz + 1);
+        }
+        pad(SDL_GAMEPAD_BUTTON_EAST, false);
+        step();
+
+        auto release = [&] {
+            for (int b = 0; b < SDL_GAMEPAD_BUTTON_COUNT; ++b) pad(static_cast<SDL_GamepadButton>(b), false);
+            trigger(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, false);
+            trigger(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, false);
+            step();
+        };
+        pad(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
+        pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
+        step();
+        CHECK(input.actions().menu && !input.actions().saveState);
+        release();
+        trigger(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, true);
+        pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
+        step();
+        CHECK(input.actions().saveState && !input.actions().menu);
+        pad(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);
+        step();
+        CHECK(!input.actions().menu);  // con LT pulsado, LB+RB no abre el menú
+        release();
+        c.hotPad[HotReset] = padBit(SDL_GAMEPAD_BUTTON_BACK) | padBit(SDL_GAMEPAD_BUTTON_START);
+        pad(SDL_GAMEPAD_BUTTON_BACK, true);
+        step();
+        CHECK(!input.actions().reset);
+        pad(SDL_GAMEPAD_BUTTON_START, true);
+        step();
+        CHECK(input.actions().reset);
+        release();
+        trigger(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, true);
+        step();
+        CHECK(input.fastForward());
+        release();
+        CHECK(!input.fastForward());
+
+        c.hotKeys[HotPause] = SDL_SCANCODE_Q;
+        keys[SDL_SCANCODE_Q] = true;
+        step();
+        CHECK(input.actions().pause);
+        keys[SDL_SCANCODE_Q] = false;
+        c.hotKeys[HotMenu] = SDL_SCANCODE_F1;
+        keys[SDL_SCANCODE_ESCAPE] = true;
+        step();
+        CHECK(input.actions().menu);  // Esc siempre abre el menú
+        keys[SDL_SCANCODE_ESCAPE] = false;
+        step();
+
+        // Captura: lo que ya estaba pulsado no cuenta, y termina al soltar.
+        Captured got;
+        pad(SDL_GAMEPAD_BUTTON_SOUTH, true);
+        step();
+        input.beginCapture(Capture::Combo);
+        step();
+        CHECK(!input.takeCaptured(got) && input.buttons(0) == 0 && !input.actions().accept);
+        trigger(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, true);
+        pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true);
+        step();
+        CHECK(!input.takeCaptured(got) && !input.actions().saveState);
+        pad(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false);
+        step();
+        CHECK(input.takeCaptured(got) && !got.cancelled);
+        CHECK(got.combo == (kPadLT | padBit(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)));
+        CHECK(!input.takeCaptured(got) && input.capturing() == Capture::None);
+        release();
+
+        input.beginCapture(Capture::Combo);
+        pad(SDL_GAMEPAD_BUTTON_BACK, true);
+        pad(SDL_GAMEPAD_BUTTON_START, true);
+        pad(SDL_GAMEPAD_BUTTON_GUIDE, true);
+        step();
+        release();
+        CHECK(input.takeCaptured(got) && std::popcount(got.combo) == 2);  // como mucho dos botones
+
+        input.beginCapture(Capture::Button);
+        pad(SDL_GAMEPAD_BUTTON_NORTH, true);
+        step();
+        release();
+        CHECK(input.takeCaptured(got) && got.button == SDL_GAMEPAD_BUTTON_NORTH);
+
+        auto tapKey = [&](SDL_Scancode sc) {
+            input.beginCapture(Capture::Key);
+            keys[sc] = true;
+            step();
+            CHECK(!input.takeCaptured(got));
+            keys[sc] = false;
+            step();
+            CHECK(input.takeCaptured(got));
+        };
+        tapKey(SDL_SCANCODE_F9);
+        CHECK(!got.cancelled && got.key == SDL_SCANCODE_F9);
+        tapKey(SDL_SCANCODE_ESCAPE);
+        CHECK(got.cancelled);
+        tapKey(SDL_SCANCODE_DELETE);
+        CHECK(!got.cancelled && got.key == SDL_SCANCODE_UNKNOWN);
+    }
+    SDL_CloseJoystick(joy);
+    SDL_DetachVirtualJoystick(id);
+    SDL_Quit();
 }
 
 static void testSaves() {
@@ -264,6 +458,7 @@ int main() {
     testLibrary();
     testConfig();
     testSaves();
+    testInput();
     if (fails) std::printf("%d fallos\n", fails);
     else std::printf("OK\n");
     return fails ? 1 : 0;

@@ -39,14 +39,15 @@ void drawFrame(App& app) {
     SDL_RenderClear(app.renderer);
     if (app.screen != Screen::Games && app.nes.loaded()) app.video.draw(app.nes.framebuffer(), app.config);
     ui::begin();
+    ui::setNavigation(app.input.capturing() == Capture::None);  // al reasignar, la pulsación no mueve menús
     if (app.config.showFps && app.screen == Screen::Playing && app.fps > 0) ui::drawFps(app.fps);
     if (app.screen == Screen::Games) ui::drawLibrary(app);
     else if (app.screen == Screen::PauseMenu) ui::drawPauseMenu(app);
     else if (app.screen == Screen::Settings) ui::drawSettings(app);
     else if (app.screen == Screen::Slots) ui::drawSlots(app);
     else if (app.screen == Screen::Resume) ui::drawResume(app);
-    // En la biblioteca el aviso va arriba: abajo taparía los datos del juego.
-    const bool top = app.screen == Screen::Games;
+    // En la biblioteca y en Ajustes el aviso va arriba: abajo taparía datos o botones.
+    const bool top = app.screen == Screen::Games || app.screen == Screen::Settings;
     if (app.paused && app.screen == Screen::Playing) ui::drawToast("Pausa  (P para seguir)", top);
     else if (SDL_GetTicks() < app.toastUntil) ui::drawToast(app.toastText, top);
     ui::drawExitConfirm(app);

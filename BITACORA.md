@@ -58,3 +58,11 @@ Resultados de partida, que ninguna fase debe empeorar:
 - Corregido en la revisión: Scale2x leía el vecino equivocado, a Scale3x le sobraba una condición en las esquinas y el modo entero salía a 2× en la ventana por defecto.
 - `app.cpp` pasaba de 350 líneas: partidas y capturas están ahora en `app_states.cpp`.
 - Agentes: 2 encargos (`r10a`).
+
+### Fase 5: controles
+
+- Ajustes > Controles y Atajos: se reasigna pulsando la tecla o el botón (Esc cancela, Supr quita, caduca a los 5 s). Teclado para el jugador 2, intercambiar mandos, zona muerta, velocidad del turbo y permitir direcciones opuestas (ahora se bloquean por defecto).
+- Los atajos de mando son combinaciones de hasta dos botones, con gatillos. Esc siempre abre el menú.
+- `config.ini` suma `[teclado2]`, `[controles]`, `[atajos]` y `[atajos_mando]`; «ninguno» significa sin asignar.
+- Corregido en la revisión: las combinaciones con LT o RT no se volvían a leer, la captura admitía más de dos botones y una tecla suelta le quitaba la caducidad, y RePág/AvPág dejaron de pasar página.
+- Agentes: 3 encargos (`r11a`, `r11b`).

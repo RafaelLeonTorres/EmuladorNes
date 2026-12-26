@@ -4,11 +4,19 @@
 #include <array>
 #include <string>
 #include <vector>
+#include "../core/common.h"
 
 namespace nes {
 
 // Orden de los botones en los mapas de controles.
 enum PadIndex { IdxA, IdxB, IdxSelect, IdxStart, IdxUp, IdxDown, IdxLeft, IdxRight, IdxTurboA, IdxTurboB, IdxCount };
+
+// Atajos, en este orden en hotKeys y hotPad.
+enum HotIndex { HotMenu, HotSave, HotLoad, HotPrevSlot, HotNextSlot, HotPause, HotReset, HotFast, HotShot, HotFullscreen, HotCount };
+
+// Un atajo de mando es una combinación: un bit por SDL_GamepadButton, más estos dos para los gatillos.
+constexpr u32 kPadLT = 1u << 30, kPadRT = 1u << 31;
+constexpr u32 padBit(SDL_GamepadButton b) { return 1u << static_cast<int>(b); }
 
 struct Config {
     int windowScale = 3;          // 1-6
@@ -43,6 +51,18 @@ struct Config {
         SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_RSHIFT, SDL_SCANCODE_RETURN,
         SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
         SDL_SCANCODE_S, SDL_SCANCODE_A};
+    std::array<SDL_Scancode, IdxCount> keys2{};  // teclado del jugador 2: sin asignar
+    bool swapPads = false;        // el primer mando es del jugador 2 y el segundo del 1
+    int turboHz = 15;             // pulsaciones por segundo de los turbos: 10, 15, 20 o 30
+    bool allowOpposite = false;   // dejar pasar arriba+abajo o izquierda+derecha a la vez
+    std::array<SDL_Scancode, HotCount> hotKeys{
+        SDL_SCANCODE_ESCAPE, SDL_SCANCODE_F5, SDL_SCANCODE_F8, SDL_SCANCODE_F6, SDL_SCANCODE_F7,
+        SDL_SCANCODE_P, SDL_SCANCODE_F2, SDL_SCANCODE_TAB, SDL_SCANCODE_F12, SDL_SCANCODE_F11};
+    std::array<u32, HotCount> hotPad{   // 0 = sin asignar
+        padBit(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) | padBit(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
+        kPadLT | padBit(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
+        kPadLT | padBit(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER),
+        0, 0, 0, 0, kPadRT, 0, 0};
 
     bool load(const std::string& path);        // false si no existe. Los valores inválidos se ignoran y queda el valor por defecto
     bool save(const std::string& path) const;  // escribe todas las opciones con comentarios en español

@@ -14,6 +14,17 @@ struct Actions {
     bool up = false, down = false, pageUp = false, pageDown = false, accept = false, back = false;  // para el menú; up/down se repiten al mantener
 };
 
+// Reasignar un control: qué se espera que pulse el usuario.
+enum class Capture { None, Key, Button, Combo };  // tecla, un botón del mando, o hasta dos con gatillos
+
+// Lo capturado. cancelled: Esc o 5 s sin pulsar nada. Con Supr o Retroceso todo queda vacío.
+struct Captured {
+    bool cancelled = false;
+    SDL_Scancode key = SDL_SCANCODE_UNKNOWN;                 // Capture::Key
+    SDL_GamepadButton button = SDL_GAMEPAD_BUTTON_INVALID;   // Capture::Button
+    u32 combo = 0;                                           // Capture::Combo: padBit, kPadLT y kPadRT
+};
+
 class Input {
 public:
     explicit Input(const Config& config) : config_(config) {}
@@ -29,7 +40,24 @@ public:
     int padCount() const { return static_cast<int>(pads_.size()); }
     const char* padName(int i) const;
 
+    // Mientras hay captura no salen acciones, botones ni avance rápido. Solo cuenta lo que se
+    // pulse después de empezar, y termina al soltarlo.
+    void beginCapture(Capture kind);
+    Capture capturing() const { return capture_; }
+    int captureSecondsLeft() const;
+    bool takeCaptured(Captured& out);      // true una sola vez, cuando la captura terminó
+
 private:
+    u32 padState(SDL_Gamepad* g) const;    // botones y gatillos pulsados de un mando, como máscara
+    void updateCapture(const bool* keys);  // desde update() mientras capture_ != None
+    Capture capture_ = Capture::None;
+    Captured result_;
+    bool resultReady_ = false;
+    u64 captureEnd_ = 0;                   // SDL_GetTicks() en que caduca
+    u32 padBefore_ = 0;                    // lo que el mando ya tenía pulsado
+    u32 padSeen_ = 0;                      // botones nuevos vistos en esta captura
+    std::array<bool, SDL_SCANCODE_COUNT> keysBefore_{};
+    SDL_Scancode keySeen_ = SDL_SCANCODE_UNKNOWN;
     const Config& config_;
     std::vector<SDL_Gamepad*> pads_;       // en orden de conexión: el primero es el jugador 1
     std::array<u8, 2> buttons_{};

@@ -19,11 +19,14 @@ Conecta el mando Xbox antes o después de abrir el programa: funciona sin config
 
 | Función | Mando Xbox | Teclado |
 |---|---|---|
-| Lista de juegos | LB + RB | Esc |
+| Menú de pausa (guardar, cargar, ajustes, biblioteca) | LB + RB | Esc |
 | Avance rápido (mantener) | RT | Tab |
 | Guardar estado / cargar estado | LT + RB / LT + LB | F5 / F8 |
+| Ranura anterior / siguiente | — | F6 / F7 |
 | Pausa / reiniciar | — | P / F2 |
-| Pantalla completa | — | F11 o Alt + Enter |
+| Captura / pantalla completa | — | F12 / F11 o Alt + Enter |
+
+Se cambian en Ajustes > Controles y Ajustes > Atajos: pulsa una casilla y luego la tecla o el botón. Ahí también están el teclado del jugador 2, qué mando es de cada quién, la zona muerta y la velocidad del turbo. Esc siempre abre el menú.
 
 ## Ajustes
 
@@ -33,7 +36,6 @@ Conecta el mando Xbox antes o después de abrir el programa: funciona sin config
 - Imagen, también en Ajustes > Video: `ajuste` (ajustar, entero, estirar), `aspecto` (tv, 4:3, cuadrado), `recorte` (no, vertical, todo), `filtro` (exacto, nitido, lineal), `escalador` (no, scale2x, scale3x), `lineas_tv`, `mascara_crt`, `limite_sprites` y `mostrar_fps`.
 - `paleta`: nombre de un archivo `.pal` (192 o 1536 bytes) que pongas en la carpeta `Paletas`. Vacío usa la integrada.
 - `volumen` (0 a 100). `latencia_ms`: si el sonido se corta, súbelo a 60 u 80.
-- `[mando]` y `[teclado]`: cada botón se puede cambiar. Los nombres válidos están en el archivo.
 
 Tus partidas quedan en `Partidas`: `.sav` es la batería del cartucho y `.estado`, el estado guardado.
 

@@ -150,6 +150,7 @@ void App::removeFolder(std::size_t index) {
 void App::showScreen(Screen s) {
     if (s == Screen::Playing && resumePending_) s = Screen::Resume;
     screen = s;
+    if (s != Screen::Settings) input.beginCapture(Capture::None);  // solo se reasigna en Ajustes
     audio.setPaused(s != Screen::Playing || paused);
     if (s == Screen::Playing) waitRelease_ = true;   // ignora los botones aún presionados hasta soltarlos
 }

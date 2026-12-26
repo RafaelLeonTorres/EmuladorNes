@@ -34,8 +34,8 @@ void drawSettings(App& app) {
 
     const float scale = ImGui::GetStyle().FontScaleDpi;
     ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(std::min(560.0f * scale, vp->Size.x - 32.0f),
-                                    std::min(560.0f * scale, vp->Size.y - 32.0f)), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(std::min(640.0f * scale, vp->Size.x - 32.0f),
+                                    std::min(640.0f * scale, vp->Size.y - 32.0f)), ImGuiCond_Always);
 
     ImGui::Begin("Ajustes", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     if (ImGui::IsWindowAppearing()) ImGui::SetWindowFocus();
@@ -88,6 +88,8 @@ void drawSettings(App& app) {
             ImGui::TextDisabled("La latencia se aplica al volver a abrir el programa.");
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Controles")) { drawControlsTab(app); ImGui::EndTabItem(); }
+        if (ImGui::BeginTabItem("Atajos")) { drawHotkeysTab(app); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Carpetas")) {
             ImGui::TextWrapped("%s", (app.base + "Roms").c_str());
             std::size_t remove = static_cast<std::size_t>(-1);

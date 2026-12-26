@@ -71,6 +71,13 @@ void end(SDL_Renderer* renderer) {
     SDL_SetRenderScale(renderer, 1.0f, 1.0f);
 }
 
+void setNavigation(bool on) {
+    constexpr ImGuiConfigFlags nav = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    ImGuiIO& io = ImGui::GetIO();
+    if (on) io.ConfigFlags |= nav;
+    else io.ConfigFlags &= ~nav;
+}
+
 bool capturesBack() {
     return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)
         || ImGui::IsAnyItemActive();
