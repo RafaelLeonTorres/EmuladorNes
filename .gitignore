@@ -8,8 +8,9 @@ build/
 *.exp
 *.ilk
 
-# Datos del usuario
-Roms/
+# Datos del usuario (de Roms solo se sube la carpeta vacía)
+Roms/*
+!Roms/.gitkeep
 Partidas/
 Capturas/
 Portadas/
