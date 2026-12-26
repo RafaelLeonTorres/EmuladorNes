@@ -22,6 +22,9 @@ void drawExitConfirm(App& app);                         // pause.cpp: pregunta d
 void drawSettings(App& app);                            // settings.cpp
 void drawLibrary(App& app);                             // library.cpp: pantalla Games
 void releaseCovers();                                   // library.cpp: suelta las texturas de las portadas
+void drawSlots(App& app);                               // slots.cpp: pantalla Slots
+void drawResume(App& app);                              // slots.cpp: pantalla Resume
+void releaseThumbnails();                               // slots.cpp: suelta las texturas de las miniaturas
 
 } // namespace ui
 } // namespace nes

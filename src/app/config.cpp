@@ -93,6 +93,8 @@ bool Config::load(const std::string& path) {
                 if (parseBool(value, b)) pauseOnFocusLoss = b;
             } else if (key == "confirmar_salida") {
                 if (parseBool(value, b)) confirmExit = b;
+            } else if (key == "guardado_al_salir") {
+                if (parseBool(value, b)) autoSave = b;
             } else if (key == "al_abrir") {
                 const std::string v = lower(value);
                 if (v == "biblioteca") startInLibrary = true;
@@ -143,6 +145,7 @@ bool Config::save(const std::string& path) const {
     out << "; General\n[general]\n";
     out << "pausar_sin_foco = " << (pauseOnFocusLoss ? "si" : "no") << '\n';
     out << "confirmar_salida = " << (confirmExit ? "si" : "no") << '\n';
+    out << "guardado_al_salir = " << (autoSave ? "si" : "no") << '\n';
     out << "al_abrir = " << (startInLibrary ? "biblioteca" : "juego") << "\n\n";
 
     out << "; Biblioteca\n[biblioteca]\n";

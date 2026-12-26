@@ -25,17 +25,15 @@ void drawPauseMenu(App& app) {
     if (ImGui::Button("Continuar", full)) app.showScreen(Screen::Playing);
     ImGui::SetItemDefaultFocus();
 
-    if (ImGui::Button("Guardar estado", full)) {
-        app.saveState();
-        app.showScreen(Screen::Playing);
-    }
-    if (ImGui::Button("Cargar estado", full)) {
-        app.loadState();
-        app.showScreen(Screen::Playing);
-    }
+    if (ImGui::Button("Guardar estado", full)) app.openSlots(true);
+    if (ImGui::Button("Cargar estado", full)) app.openSlots(false);
     if (ImGui::Button("Reiniciar", full)) {
         app.nes.reset();
         app.toast("Reiniciado");
+        app.showScreen(Screen::Playing);
+    }
+    if (ImGui::Button("Captura", full)) {
+        app.screenshot();
         app.showScreen(Screen::Playing);
     }
     if (ImGui::Button("Ajustes", full)) app.openSettings();

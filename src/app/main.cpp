@@ -42,6 +42,8 @@ void drawFrame(App& app) {
     if (app.screen == Screen::Games) ui::drawLibrary(app);
     else if (app.screen == Screen::PauseMenu) ui::drawPauseMenu(app);
     else if (app.screen == Screen::Settings) ui::drawSettings(app);
+    else if (app.screen == Screen::Slots) ui::drawSlots(app);
+    else if (app.screen == Screen::Resume) ui::drawResume(app);
     // En la biblioteca el aviso va arriba: abajo taparía los datos del juego.
     const bool top = app.screen == Screen::Games;
     if (app.paused && app.screen == Screen::Playing) ui::drawToast("Pausa  (P para seguir)", top);
@@ -66,6 +68,8 @@ const char* screenName(Screen s) {
     case Screen::Playing: return "play";
     case Screen::PauseMenu: return "pause";
     case Screen::Settings: return "settings";
+    case Screen::Slots: return "slots";
+    case Screen::Resume: return "resume";
     }
     return "?";
 }
@@ -102,12 +106,19 @@ void playPadScript(App& app, const std::string& script) {
     std::istringstream tokens(script);
     for (std::string token; tokens >> token;) {
         std::vector<SDL_GamepadButton> buttons;
+        SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
         std::istringstream parts(token);
-        for (std::string name; std::getline(parts, name, '+');)
-            buttons.push_back(SDL_GetGamepadButtonFromString(name.c_str()));
+        for (std::string name; std::getline(parts, name, '+');) {
+            if (name.starts_with("key:")) key = SDL_GetScancodeFromName(name.c_str() + 4);
+            else buttons.push_back(SDL_GetGamepadButtonFromString(name.c_str()));
+        }
+        // SDL no tiene teclado virtual: la prueba escribe en el estado que lee Input.
+        bool* keys = const_cast<bool*>(SDL_GetKeyboardState(nullptr));
         for (const SDL_GamepadButton b : buttons) SDL_SetJoystickVirtualButton(joy, b, true);
+        if (key != SDL_SCANCODE_UNKNOWN) keys[key] = true;
         run(3);
         for (const SDL_GamepadButton b : buttons) SDL_SetJoystickVirtualButton(joy, b, false);
+        if (key != SDL_SCANCODE_UNKNOWN) keys[key] = false;
         run(3);
         std::printf("%s -> %s%s\n", token.c_str(), screenName(app.screen), app.running ? "" : " (sale)");
     }
@@ -223,7 +234,7 @@ int main(int argc, char** argv) {
             app.pushAudio();
         }
 
-        app.saveProgress();
+        app.closeGame();
         if (autotestFrames == 0) app.config.save(app.base + "config.ini");
         ui::shutdown();
         app.video.destroy();

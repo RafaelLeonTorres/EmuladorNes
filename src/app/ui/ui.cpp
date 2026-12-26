@@ -45,6 +45,7 @@ bool init(SDL_Window* window, SDL_Renderer* renderer) {
 
 void shutdown() {
     releaseCovers();
+    releaseThumbnails();
     if (!ImGui::GetCurrentContext()) return;
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();

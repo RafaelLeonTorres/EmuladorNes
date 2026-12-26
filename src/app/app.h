@@ -13,7 +13,8 @@
 
 namespace nes {
 
-enum class Screen { Games, Playing, PauseMenu, Settings };  // Games = la biblioteca
+// Games = la biblioteca; Slots = ranuras de estado; Resume = pregunta si continuar donde se dejó.
+enum class Screen { Games, Playing, PauseMenu, Settings, Slots, Resume };
 
 class App {
 public:
@@ -35,17 +36,28 @@ public:
     bool running = true;
     bool paused = false;           // pausa con P, sin menú
     bool askExit = false;          // hay que preguntar si salir
+    int slot = 1;                  // ranura de estado actual, 1..saves::kSlots
+    bool slotsSaving = false;      // la pantalla Slots guarda (true) o carga (false)
 
     void toast(const std::string& text);
     std::string gameName() const;                          // juego cargado, sin extensión
     std::string savePath(const std::string& ext) const;    // base + "Partidas/" + juego + ext
     std::string coverPath(const std::string& name) const;  // base + "Portadas/" + name + ".png"
+    std::string statePath(int n) const;                    // saves::slotPath del juego cargado
+    std::string slotDate(int n) const;                     // "dd/mm/aaaa hh:mm"; "" si la ranura está vacía
 
     bool openRom(const std::string& path);   // si falla: message, pantalla Games y false
     void saveBattery();                      // solo si la SRAM cambió
     void saveProgress();                     // batería y tiempo jugado (biblioteca.tsv)
-    void saveState();                        // Partidas/<juego>.estado, con aviso
-    void loadState();
+    void closeGame();                        // saveProgress y guardado automático: antes de otro juego o de salir
+    void saveState();                        // ranura actual y su miniatura (statePath(slot) + ".png"), con aviso
+    void loadState();                        // ranura actual; antes recuerda lo que había para undoLoad
+    void changeSlot(int delta);              // circular, con aviso de la ranura
+    bool canUndoLoad() const { return !undo_.empty(); }
+    void undoLoad();
+    void openSlots(bool saving);
+    void resume(bool loadAuto);              // respuesta de la pantalla Resume; pasa a Playing
+    void screenshot();                       // Capturas/<juego> <fecha y hora>.png, con aviso
 
     void rescan();                           // relee Roms y config.romFolders; suelta las portadas
     void showGames();                        // guarda el progreso, reescanea y muestra la biblioteca
@@ -66,6 +78,10 @@ public:
 
 private:
     void saveAutoCover();                    // Portadas/<juego>.png si no existe
+    bool savePng(const std::string& path) const;  // el cuadro actual; crea la carpeta
+    std::vector<u8> undo_;                   // estado anterior a la última carga; vacío al abrir un juego
+    bool touched_ = false;                   // ya se continuó o se jugó bastante: el automático puede pisarse
+    bool resumePending_ = false;             // showScreen(Playing) lleva a Resume hasta que se responda
     Screen settingsReturn_ = Screen::Games;
     std::vector<u8> lastSram_;               // última SRAM escrita en el .sav
     bool waitRelease_ = false;               // lo ya presionado no pasa al juego hasta soltarlo

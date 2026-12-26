@@ -10,6 +10,7 @@ namespace nes {
 // Acciones que se activaron en esta actualización (solo el momento en que se presionan).
 struct Actions {
     bool menu = false, saveState = false, loadState = false, pause = false, reset = false, fullscreen = false;
+    bool prevSlot = false, nextSlot = false, screenshot = false;  // F6, F7, F12
     bool up = false, down = false, pageUp = false, pageDown = false, accept = false, back = false;  // para el menú; up/down se repiten al mantener
 };
 

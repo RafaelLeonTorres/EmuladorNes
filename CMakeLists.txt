@@ -55,7 +55,7 @@ if(MSVC)
 endif()
 
 # Datos de la aplicación (biblioteca y config.ini), sin ventana
-add_executable(app_tests tests/app_tests.cpp src/app/library.cpp src/app/files.cpp src/app/config.cpp)
+add_executable(app_tests tests/app_tests.cpp src/app/library.cpp src/app/files.cpp src/app/config.cpp src/app/saves.cpp)
 target_link_libraries(app_tests PRIVATE nescore SDL3::SDL3)
 
 add_executable(NesEmu WIN32 ${APP_SOURCES})

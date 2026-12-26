@@ -326,6 +326,7 @@ void drawLibrary(App& app) {
             }
         }
         if (!problem.empty()) app.toast(problem);
+        else if (play == app.romPath) app.showScreen(Screen::Playing);  // ya está abierto: volver sin reiniciar
         else app.openRom(play);
     }
 }

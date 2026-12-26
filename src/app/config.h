@@ -21,6 +21,7 @@ struct Config {
     std::string lastRom;
     bool pauseOnFocusLoss = true; // abre el menú de pausa si la ventana pierde el foco
     bool confirmExit = false;     // preguntar antes de salir
+    bool autoSave = true;         // guardar al cerrar el juego y ofrecer continuar al abrirlo
     bool startInLibrary = true;   // al abrir: biblioteca; false = el último juego
     bool libraryGrid = true;      // biblioteca en cuadrícula o en lista
     int librarySort = 0;          // 0 nombre, 1 última vez, 2 más jugado

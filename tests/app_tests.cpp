@@ -1,4 +1,5 @@
 // Pruebas de los datos de la aplicación, sin ventana. Devuelve 0 si todo pasa.
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -7,6 +8,7 @@
 #include "../src/app/config.h"
 #include "../src/app/files.h"
 #include "../src/app/library.h"
+#include "../src/app/saves.h"
 #include "../src/core/mapper.h"
 
 using namespace nes;
@@ -89,6 +91,7 @@ static void testConfig() {
     const fs::path file = fs::temp_directory_path() / "nesemu_prueba_config.ini";
     Config c;
     c.confirmExit = true;
+    c.autoSave = false;
     c.startInLibrary = false;
     c.libraryGrid = false;
     c.librarySort = 2;
@@ -98,6 +101,7 @@ static void testConfig() {
     CHECK(r.load(toUtf8(file)));
     CHECK(r.confirmExit && !r.startInLibrary && !r.libraryGrid && r.librarySort == 2);
     CHECK(r.romFolders == c.romFolders);
+    CHECK(!r.autoSave);
     std::ofstream(file, std::ios::binary) << "\xEF\xBB\xBF[general]\nconfirmar_salida = si\n";  // con BOM
     Config b;
     CHECK(b.load(toUtf8(file)) && b.confirmExit);
@@ -105,10 +109,41 @@ static void testConfig() {
     fs::remove(file, ec);
 }
 
+static void testSaves() {
+    const fs::path dir = fs::temp_directory_path() / "nesemu_prueba_partidas";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    const std::string folder = toUtf8(dir) + "/";
+    CHECK(saves::slotPath(folder, "J", 1) == folder + "J.estado");  // la de siempre
+    CHECK(saves::slotPath(folder, "J", 10) == folder + "J.estado10");
+    CHECK(saves::latestSlot(folder, "J") == 1);
+
+    const auto base = fs::file_time_type::clock::now();
+    auto put = [&](const std::string& path, int seconds) {
+        std::ofstream(toPath(path), std::ios::binary) << 'x';
+        fs::last_write_time(toPath(path), base + std::chrono::seconds(seconds), ec);
+    };
+    put(saves::slotPath(folder, "J", 3), 20);
+    put(saves::slotPath(folder, "J", 7), 10);
+    CHECK(saves::latestSlot(folder, "J") == 3);
+
+    const std::string autoFile = saves::autoPath(folder, "J"), sav = folder + "J.sav";
+    CHECK(!saves::canResume(autoFile, sav));  // no hay automático
+    put(autoFile, 100);
+    CHECK(saves::canResume(autoFile, sav));   // juego sin batería
+    put(sav, 50);
+    CHECK(saves::canResume(autoFile, sav));   // automático posterior al .sav
+    put(sav, 200);
+    CHECK(!saves::canResume(autoFile, sav));  // se guardó en el juego después: no pisarlo
+    fs::remove_all(dir, ec);
+}
+
 int main() {
     testHeader();
     testLibrary();
     testConfig();
+    testSaves();
     if (fails) std::printf("%d fallos\n", fails);
     else std::printf("OK\n");
     return fails ? 1 : 0;

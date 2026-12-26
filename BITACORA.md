@@ -41,3 +41,12 @@ Resultados de partida, que ninguna fase debe empeorar:
 - Corregido en la revisión: la carga de `biblioteca.tsv` descartaba todo; una ROM con *trainer* recortada leía fuera del archivo (ya pasaba antes); un BOM rompía la primera sección de `config.ini`.
 - `menu.h` y `menu.cpp` (la lista anterior) ya no se usan.
 - Agentes: 4 encargos (`r7a`, `r8a`, `r8b`).
+
+### Fase 3: ranuras de guardado
+
+- 10 ranuras por juego con miniatura y fecha. La 1 es el `.estado` de siempre; las demás, `.estado2`…`.estado10`. F5/F8 guardan y cargan la actual, F6/F7 la cambian.
+- «Deshacer última carga» en la pantalla de cargar. F12 o «Captura» en la pausa guarda en `Capturas\`.
+- Al cerrar un juego se escribe `Partidas\<juego>.auto` (solo tras 10 s de juego o si se había continuado) y al abrirlo se pregunta si continuar. No se ofrece si el `.sav` es más nuevo.
+- Corregido: elegir en la biblioteca el juego ya abierto lo reiniciaba.
+- El guion `--pad` admite `key:F6` para probar atajos de teclado.
+- Agentes: 2 encargos (`r9a`). La pantalla de ranuras salió descuadrada y la rehice en la revisión.

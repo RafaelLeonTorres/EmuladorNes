@@ -93,6 +93,9 @@ void Input::update() {
     now.loadState = k[SDL_SCANCODE_F8] || (lt && lb);
     now.pause = k[SDL_SCANCODE_P];
     now.reset = k[SDL_SCANCODE_F2];
+    now.prevSlot = k[SDL_SCANCODE_F6];
+    now.nextSlot = k[SDL_SCANCODE_F7];
+    now.screenshot = k[SDL_SCANCODE_F12];
     now.fullscreen = k[SDL_SCANCODE_F11] || (alt && k[SDL_SCANCODE_RETURN]);
     now.up = (dirs & BtnUp) || k[SDL_SCANCODE_UP];
     now.down = (dirs & BtnDown) || k[SDL_SCANCODE_DOWN];
@@ -108,6 +111,9 @@ void Input::update() {
     actions_.loadState = now.loadState && !held_.loadState;
     actions_.pause = now.pause && !held_.pause;
     actions_.reset = now.reset && !held_.reset;
+    actions_.prevSlot = now.prevSlot && !held_.prevSlot;
+    actions_.nextSlot = now.nextSlot && !held_.nextSlot;
+    actions_.screenshot = now.screenshot && !held_.screenshot;
     actions_.fullscreen = now.fullscreen && !held_.fullscreen;
     actions_.up = now.up && !held_.up;
     actions_.down = now.down && !held_.down;
