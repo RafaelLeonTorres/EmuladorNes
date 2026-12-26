@@ -198,6 +198,15 @@ static void testInput() {
         pad(SDL_GAMEPAD_BUTTON_DPAD_UP, false);
         pad(SDL_GAMEPAD_BUTTON_DPAD_DOWN, false);
 
+        // La consola no vuelve a filtrar: lee lo que le entrega la aplicación.
+        const auto console = std::make_unique<Nes>();
+        console->setButtons(0, BtnUp | BtnDown);
+        console->write(0x4016, 1);
+        console->write(0x4016, 0);
+        int seen = 0;
+        for (int i = 0; i < 8; ++i) seen |= (console->read(0x4016) & 1) << i;
+        CHECK(seen == (BtnUp | BtnDown));
+
         c.keys2[IdxA] = SDL_SCANCODE_KP_1;
         keys[SDL_SCANCODE_KP_1] = true;
         step();

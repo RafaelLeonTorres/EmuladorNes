@@ -123,11 +123,8 @@ u8 Nes::peek(u16 addr) const {
 }
 
 void Nes::setButtons(int player, u8 buttons) {
-    u8 b = buttons;
-    // Izquierda+derecha o arriba+abajo a la vez: se quitan las dos.
-    if ((b & BtnLeft) && (b & BtnRight)) b &= static_cast<u8>(~(BtnLeft | BtnRight));
-    if ((b & BtnUp) && (b & BtnDown)) b &= static_cast<u8>(~(BtnUp | BtnDown));
-    buttons_[player & 1] = b;
+    // El mando entrega lo que marca; si se admiten direcciones opuestas lo decide la aplicación.
+    buttons_[player & 1] = buttons;
     if (strobe_) shift_ = buttons_;
 }
 

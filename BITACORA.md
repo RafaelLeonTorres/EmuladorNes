@@ -61,7 +61,7 @@ Resultados de partida, que ninguna fase debe empeorar:
 
 ### Fase 5: controles
 
-- Ajustes > Controles y Atajos: se reasigna pulsando la tecla o el botón (Esc cancela, Supr quita, caduca a los 5 s). Teclado para el jugador 2, intercambiar mandos, zona muerta, velocidad del turbo y permitir direcciones opuestas (ahora se bloquean por defecto).
+- Ajustes > Controles y Atajos: se reasigna pulsando la tecla o el botón (Esc cancela, Supr quita, caduca a los 5 s). Teclado para el jugador 2, intercambiar mandos, zona muerta, velocidad del turbo y permitir direcciones opuestas (se siguen bloqueando por defecto; la opción no hacía efecto hasta la corrección de la fase 6, porque la consola volvía a filtrarlas).
 - Los atajos de mando son combinaciones de hasta dos botones, con gatillos. Esc siempre abre el menú.
 - `config.ini` suma `[teclado2]`, `[controles]`, `[atajos]` y `[atajos_mando]`; «ninguno» significa sin asignar.
 - Corregido en la revisión: las combinaciones con LT o RT no se volvían a leer, la captura admitía más de dos botones y una tecla suelta le quitaba la caducidad, y RePág/AvPág dejaron de pasar página.
