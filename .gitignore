@@ -1,0 +1,28 @@
+# Compilación
+build/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.exp
+*.ilk
+
+# Datos del usuario
+Roms/
+Partidas/
+Capturas/
+Portadas/
+config.ini
+biblioteca.ini
+tests/capturas/
+
+# Descargas (se pueden volver a bajar)
+third_party/SDL3*/
+tests/nes-test-roms/
+respaldo/
+
+# Registro de los agentes
+Agentes/reportes/*.jsonl
+Agentes/estado.json
+Agentes/cola/
