@@ -4,6 +4,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
+#include "../src/app/config.h"
 #include "../src/app/files.h"
 #include "../src/app/library.h"
 #include "../src/core/mapper.h"
@@ -84,9 +85,30 @@ static void testLibrary() {
     fs::remove_all(dir, ec);
 }
 
+static void testConfig() {
+    const fs::path file = fs::temp_directory_path() / "nesemu_prueba_config.ini";
+    Config c;
+    c.confirmExit = true;
+    c.startInLibrary = false;
+    c.libraryGrid = false;
+    c.librarySort = 2;
+    c.romFolders = {"D:\\Juegos; NES", "E:\\#1 = mejores"};  // signos que el .ini usa para otras cosas
+    CHECK(c.save(toUtf8(file)));
+    Config r;
+    CHECK(r.load(toUtf8(file)));
+    CHECK(r.confirmExit && !r.startInLibrary && !r.libraryGrid && r.librarySort == 2);
+    CHECK(r.romFolders == c.romFolders);
+    std::ofstream(file, std::ios::binary) << "\xEF\xBB\xBF[general]\nconfirmar_salida = si\n";  // con BOM
+    Config b;
+    CHECK(b.load(toUtf8(file)) && b.confirmExit);
+    std::error_code ec;
+    fs::remove(file, ec);
+}
+
 int main() {
     testHeader();
     testLibrary();
+    testConfig();
     if (fails) std::printf("%d fallos\n", fails);
     else std::printf("OK\n");
     return fails ? 1 : 0;

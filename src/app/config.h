@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <array>
 #include <string>
+#include <vector>
 
 namespace nes {
 
@@ -19,6 +20,11 @@ struct Config {
     float stickDeadzone = 0.5f;   // 0.1-0.9
     std::string lastRom;
     bool pauseOnFocusLoss = true; // abre el menú de pausa si la ventana pierde el foco
+    bool confirmExit = false;     // preguntar antes de salir
+    bool startInLibrary = true;   // al abrir: biblioteca; false = el último juego
+    bool libraryGrid = true;      // biblioteca en cuadrícula o en lista
+    int librarySort = 0;          // 0 nombre, 1 última vez, 2 más jugado
+    std::vector<std::string> romFolders;  // carpetas de juegos además de Roms (UTF-8)
 
     std::array<SDL_GamepadButton, IdxCount> pad{
         SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START,

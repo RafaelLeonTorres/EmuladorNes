@@ -39,10 +39,29 @@ void drawPauseMenu(App& app) {
         app.showScreen(Screen::Playing);
     }
     if (ImGui::Button("Ajustes", full)) app.openSettings();
-    if (ImGui::Button("Juegos", full)) app.showGames();
-    if (ImGui::Button("Salir", full)) app.running = false;
+    if (ImGui::Button("Biblioteca", full)) app.showGames();
+    if (ImGui::Button("Salir", full)) app.requestExit();
 
     ImGui::End();
+}
+
+void drawExitConfirm(App& app) {
+    if (!app.askExit) return;
+    if (!ImGui::IsPopupOpen("Salir")) ImGui::OpenPopup("Salir");
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::BeginPopupModal("Salir", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        ImGui::TextUnformatted("¿Salir del emulador?");
+        if (ImGui::Button("Salir")) app.running = false;
+        ImGui::SameLine();
+        const bool cancel = ImGui::Button("Cancelar");
+        ImGui::SetItemDefaultFocus();  // por defecto, la opción que no pierde nada
+        if (cancel || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+            app.askExit = false;
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
 }
 
 } // namespace nes::ui

@@ -44,6 +44,7 @@ bool init(SDL_Window* window, SDL_Renderer* renderer) {
 }
 
 void shutdown() {
+    releaseCovers();
     if (!ImGui::GetCurrentContext()) return;
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
@@ -74,10 +75,11 @@ bool capturesBack() {
         || ImGui::IsAnyItemActive();
 }
 
-void drawToast(const std::string& text) {
+void drawToast(const std::string& text, bool top) {
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + 16.0f, vp->WorkPos.y + vp->WorkSize.y - 16.0f),
-                            ImGuiCond_Always, ImVec2(0.0f, 1.0f));
+    const ImVec2 pos = top ? ImVec2(vp->WorkPos.x + vp->WorkSize.x - 16.0f, vp->WorkPos.y + 16.0f)
+                           : ImVec2(vp->WorkPos.x + 16.0f, vp->WorkPos.y + vp->WorkSize.y - 16.0f);
+    ImGui::SetNextWindowPos(pos, ImGuiCond_Always, top ? ImVec2(1.0f, 0.0f) : ImVec2(0.0f, 1.0f));
     ImGui::SetNextWindowBgAlpha(0.75f);
     ImGui::Begin("##aviso", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |

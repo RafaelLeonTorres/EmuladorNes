@@ -50,9 +50,12 @@ bool Config::load(const std::string& path) {
     std::ifstream in(p);
     if (!in) return false;
 
+    romFolders.clear();
+
     std::string section;
     std::string line;
     while (std::getline(in, line)) {
+        if (line.starts_with("\xEF\xBB\xBF")) line.erase(0, 3);  // BOM de algunos editores de Windows
         line = trim(line);
         if (line.empty() || line[0] == ';' || line[0] == '#') continue;
 
@@ -88,6 +91,22 @@ bool Config::load(const std::string& path) {
         } else if (section == "general") {
             if (key == "pausar_sin_foco") {
                 if (parseBool(value, b)) pauseOnFocusLoss = b;
+            } else if (key == "confirmar_salida") {
+                if (parseBool(value, b)) confirmExit = b;
+            } else if (key == "al_abrir") {
+                const std::string v = lower(value);
+                if (v == "biblioteca") startInLibrary = true;
+                else if (v == "juego") startInLibrary = false;
+            }
+        } else if (section == "biblioteca") {
+            if (key == "vista") {
+                const std::string v = lower(value);
+                if (v == "cuadricula") libraryGrid = true;
+                else if (v == "lista") libraryGrid = false;
+            } else if (key == "orden") {
+                if (parseInt(value, i)) librarySort = std::clamp(i, 0, 2);
+            } else if (key == "carpeta") {
+                romFolders.push_back(value);   // puede repetirse: una línea por carpeta
             }
         } else if (section == "juego") {
             if (key == "ultima_rom") lastRom = value;
@@ -122,7 +141,15 @@ bool Config::save(const std::string& path) const {
     out << "; Configuración del emulador\n\n";
 
     out << "; General\n[general]\n";
-    out << "pausar_sin_foco = " << (pauseOnFocusLoss ? "si" : "no") << "\n\n";
+    out << "pausar_sin_foco = " << (pauseOnFocusLoss ? "si" : "no") << '\n';
+    out << "confirmar_salida = " << (confirmExit ? "si" : "no") << '\n';
+    out << "al_abrir = " << (startInLibrary ? "biblioteca" : "juego") << "\n\n";
+
+    out << "; Biblioteca\n[biblioteca]\n";
+    out << "vista = " << (libraryGrid ? "cuadricula" : "lista") << '\n';
+    out << "orden = " << librarySort << '\n';
+    for (const std::string& folder : romFolders) out << "carpeta = " << folder << '\n';
+    out << '\n';
 
     out << "; Video\n[video]\n";
     out << "escala = " << windowScale << '\n';

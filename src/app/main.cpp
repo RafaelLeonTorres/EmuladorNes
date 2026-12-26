@@ -27,7 +27,7 @@ void pollEvents(App& app) {
         const int after = app.input.padCount();
         if (after > before) app.toast(std::string("Mando conectado: ") + app.input.padName(after - 1));
         else if (after < before) app.toast("Mando desconectado");
-        if (e.type == SDL_EVENT_QUIT) app.running = false;
+        if (e.type == SDL_EVENT_QUIT) app.requestExit();
         else if (e.type == SDL_EVENT_DROP_FILE) app.openRom(e.drop.data);
         else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST && app.config.pauseOnFocusLoss && app.screen == Screen::Playing)
             app.showScreen(Screen::PauseMenu);
@@ -37,13 +37,16 @@ void pollEvents(App& app) {
 void drawFrame(App& app) {
     SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 255);
     SDL_RenderClear(app.renderer);
-    if (app.screen == Screen::Games) app.games.draw(app.renderer, app.input, app.message);
-    else if (app.nes.loaded()) app.video.draw(app.nes.framebuffer(), app.config);
+    if (app.screen != Screen::Games && app.nes.loaded()) app.video.draw(app.nes.framebuffer(), app.config);
     ui::begin();
-    if (app.screen == Screen::PauseMenu) ui::drawPauseMenu(app);
+    if (app.screen == Screen::Games) ui::drawLibrary(app);
+    else if (app.screen == Screen::PauseMenu) ui::drawPauseMenu(app);
     else if (app.screen == Screen::Settings) ui::drawSettings(app);
-    if (app.paused && app.screen == Screen::Playing) ui::drawToast("Pausa  (P para seguir)");
-    else if (SDL_GetTicks() < app.toastUntil) ui::drawToast(app.toastText);
+    // En la biblioteca el aviso va arriba: abajo taparía los datos del juego.
+    const bool top = app.screen == Screen::Games;
+    if (app.paused && app.screen == Screen::Playing) ui::drawToast("Pausa  (P para seguir)", top);
+    else if (SDL_GetTicks() < app.toastUntil) ui::drawToast(app.toastText, top);
+    ui::drawExitConfirm(app);
     ui::end(app.renderer);
 }
 
@@ -51,6 +54,7 @@ void drawFrame(App& app) {
 void step(App& app, int frames) {
     pollEvents(app);
     app.input.update();  // el control se lee justo antes de emular: mínima latencia
+    app.takeDialogFolders();
     app.handleActions();
     if (app.screen == Screen::Playing && !app.paused) app.emulate(frames);
     drawFrame(app);
@@ -105,7 +109,7 @@ void playPadScript(App& app, const std::string& script) {
         run(3);
         for (const SDL_GamepadButton b : buttons) SDL_SetJoystickVirtualButton(joy, b, false);
         run(3);
-        std::printf("%s -> %s\n", token.c_str(), screenName(app.screen));
+        std::printf("%s -> %s%s\n", token.c_str(), screenName(app.screen), app.running ? "" : " (sale)");
     }
     // El mando se queda conectado (SDL_Quit lo libera) para que la captura no muestre "Mando desconectado".
 }
@@ -157,23 +161,26 @@ int main(int argc, char** argv) {
             return 1;
         }
         if (!app.audio.open(app.config.audioLatencyMs)) { /* sigue sin sonido */ }
-        app.games.scan(app.base + "Roms");
+        app.library.loadData(app.base + "biblioteca.tsv");
+        app.rescan();
 
-        // ROM inicial: argumento, luego la última jugada si existe.
+        // Al abrir: el juego del argumento; si no, la biblioteca o el último juego según los ajustes.
         std::error_code ec;
         if (!argRom.empty()) app.openRom(argRom);
-        else if (!app.config.lastRom.empty() && std::filesystem::exists(toPath(app.config.lastRom), ec))
+        else if (!app.config.startInLibrary && !app.config.lastRom.empty()
+                 && std::filesystem::exists(toPath(app.config.lastRom), ec))
             app.openRom(app.config.lastRom);
-        else app.showScreen(Screen::Games);
+        else {
+            app.selected = app.config.lastRom;  // A vuelve a abrir el último
+            app.showScreen(Screen::Games);
+        }
 
         if (autotestFrames > 0) {
             std::vector<float> discarded;
             for (int i = 0; i < autotestFrames && app.nes.loaded(); ++i) {
                 pollEvents(app);
                 app.input.update();
-                app.nes.setButtons(0, app.input.buttons(0));
-                app.nes.setButtons(1, app.input.buttons(1));
-                app.nes.runFrame();
+                app.emulate(1);  // el mismo camino que al jugar: cuenta el tiempo y saca la portada
                 drawFrame(app);
                 SDL_RenderPresent(app.renderer);
                 discarded.clear();
@@ -216,7 +223,7 @@ int main(int argc, char** argv) {
             app.pushAudio();
         }
 
-        app.saveBattery();
+        app.saveProgress();
         if (autotestFrames == 0) app.config.save(app.base + "config.ini");
         ui::shutdown();
         app.video.destroy();

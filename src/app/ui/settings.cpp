@@ -3,6 +3,7 @@
 #include "../app.h"
 #include <imgui.h>
 #include <algorithm>
+#include <cstddef>
 
 namespace nes::ui {
 
@@ -25,6 +26,9 @@ void drawSettings(App& app) {
             ImGui::Checkbox("Pausar si la ventana pierde el foco", &c.pauseOnFocusLoss);
             bool full = c.fullscreen;
             if (ImGui::Checkbox("Pantalla completa", &full)) app.toggleFullscreen();
+            int start = c.startInLibrary ? 0 : 1;
+            if (ImGui::Combo("Al abrir", &start, "Biblioteca\0Último juego\0")) c.startInLibrary = start == 0;
+            ImGui::Checkbox("Confirmar al salir", &c.confirmExit);
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Video")) {
@@ -38,6 +42,20 @@ void drawSettings(App& app) {
                 c.volume = static_cast<float>(vol) / 100.0f;
             ImGui::SliderInt("Latencia (ms)", &c.audioLatencyMs, 20, 200, "%d", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TextDisabled("La latencia se aplica al volver a abrir el programa.");
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Carpetas")) {
+            ImGui::TextWrapped("%s", (app.base + "Roms").c_str());
+            std::size_t remove = static_cast<std::size_t>(-1);
+            for (std::size_t i = 0; i < c.romFolders.size(); ++i) {
+                ImGui::PushID(static_cast<int>(i));
+                if (ImGui::Button("Quitar")) remove = i;
+                ImGui::SameLine();
+                ImGui::TextWrapped("%s", c.romFolders[i].c_str());
+                ImGui::PopID();
+            }
+            if (ImGui::Button("Añadir carpeta...")) app.addFolderDialog();
+            if (remove != static_cast<std::size_t>(-1)) app.removeFolder(remove);
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();

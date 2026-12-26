@@ -33,8 +33,11 @@ Resultados de partida, que ninguna fase debe empeorar:
 - Pruebas del núcleo sin cambios (82 pasan, 1 falla).
 - Agentes: 4 encargos (`r6a`, `r6b`).
 
-### Fase 2 (en curso): datos de la biblioteca
+### Fase 2: biblioteca
 
-- `library.cpp` escanea carpetas y guarda favoritos, última vez y tiempo jugado en `biblioteca.tsv`. Pruebas en `tests/app_tests.cpp`, que `compilar.ps1 -Pruebas` ya corre junto con la de menús.
-- Corregido en la revisión: la carga de `biblioteca.tsv` descartaba todo, y una ROM con *trainer* recortada leía fuera del archivo (esto último ya pasaba antes).
-- Agentes: 1 encargo (`r7a`).
+- Cuadrícula y lista, búsqueda, orden, favoritos, carpetas añadidas con el diálogo de Windows y pestaña Carpetas en Ajustes. Con mando: A jugar, X opciones, Y favorito, LB/RB cambia la vista.
+- Portadas en `Portadas\<juego>.png` (solo PNG). Si no hay, a los 30 s de juego se guarda una captura.
+- `biblioteca.tsv` guarda favoritos, última vez y tiempo jugado; `config.ini` suma `al_abrir`, `confirmar_salida` y `[biblioteca]`.
+- Corregido en la revisión: la carga de `biblioteca.tsv` descartaba todo; una ROM con *trainer* recortada leía fuera del archivo (ya pasaba antes); un BOM rompía la primera sección de `config.ini`.
+- `menu.h` y `menu.cpp` (la lista anterior) ya no se usan.
+- Agentes: 4 encargos (`r7a`, `r8a`, `r8b`).

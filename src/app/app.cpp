@@ -1,10 +1,14 @@
-// Acciones de App: ROM, partidas, pantallas y emulación.
+// Acciones de App: ROM, partidas, biblioteca, pantallas y emulación.
 #include "app.h"
 
 #include "files.h"
 #include "ui/ui.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <ctime>
 #include <filesystem>
+#include <system_error>
 
 namespace nes {
 namespace {
@@ -26,22 +30,33 @@ std::string App::savePath(const std::string& ext) const {
     return base + "Partidas/" + gameName() + ext;
 }
 
+std::string App::coverPath(const std::string& name) const {
+    return base + "Portadas/" + name + ".png";
+}
+
 bool App::openRom(const std::string& path) {
-    saveBattery();   // usa el romPath anterior
-    const std::vector<u8> data = readFile(path, kRomMax);
+    saveProgress();   // usa el romPath anterior
+    std::error_code ec;
+    const std::string full = toUtf8(std::filesystem::absolute(toPath(path), ec).lexically_normal());
+    const std::vector<u8> data = readFile(full, kRomMax);
     std::string error;
     if (data.empty() || !nes.load(data, error)) {
         message = error.empty() ? "No se pudo leer el archivo" : error;
         showScreen(Screen::Games);   // el juego anterior (si lo hay) sigue cargado
         return false;
     }
-    romPath = path;   // antes de leer el .sav: savePath depende del juego nuevo
+    romPath = full;   // antes de leer el .sav: savePath depende del juego nuevo
     if (nes.mapper->cart.battery) {
         const std::vector<u8> sav = readFile(savePath(".sav"), nes.mapper->cart.prgRam.size());
         if (sav.size() == nes.mapper->cart.prgRam.size()) nes.mapper->cart.prgRam = sav;
     }
     lastSram_ = nes.mapper->cart.prgRam;
-    config.lastRom = path;
+    config.lastRom = full;
+    playFrames_ = 0;
+    coverFrames_ = 0;
+    selected = full;
+    library.recordPlay(full, static_cast<std::int64_t>(std::time(nullptr)), 0);
+    library.saveData(base + "biblioteca.tsv");
     SDL_SetWindowTitle(window, ("Emulador NES - " + gameName()).c_str());
     message.clear();
     paused = false;
@@ -55,6 +70,16 @@ void App::saveBattery() {
     const std::vector<u8>& sram = nes.mapper->cart.prgRam;
     if (sram == lastSram_) return;
     if (writeFileSafe(savePath(".sav"), sram)) lastSram_ = sram;
+}
+
+// Batería y tiempo jugado: los cuadros sueltos se guardan para la próxima vez.
+void App::saveProgress() {
+    saveBattery();
+    if (!romPath.empty() && playFrames_ >= 60) {
+        library.recordPlay(romPath, static_cast<std::int64_t>(std::time(nullptr)), playFrames_ / 60);
+        playFrames_ %= 60;
+        library.saveData(base + "biblioteca.tsv");
+    }
 }
 
 void App::saveState() {
@@ -71,12 +96,63 @@ void App::loadState() {
     else toast("Ese estado no es de este juego");
 }
 
+void App::rescan() {
+    std::vector<std::string> folders{base + "Roms"};
+    for (const std::string& folder : config.romFolders) folders.push_back(folder);
+    library.scan(folders);
+    ui::releaseCovers();
+}
+
 void App::showGames() {
-    saveBattery();
-    games.scan(base + "Roms");
-    games.select(romPath);
+    saveProgress();
+    rescan();
+    if (selected.empty()) selected = romPath;
     message.clear();
     showScreen(Screen::Games);
+}
+
+void App::toggleFavorite(const std::string& path) {
+    library.toggleFavorite(path);
+    library.saveData(base + "biblioteca.tsv");
+}
+
+// El callback puede llegar desde otro hilo de SDL; solo acumula rutas bajo el candado.
+void App::addFolderDialog() {
+    SDL_ShowOpenFolderDialog(
+        [](void* userdata, const char* const* files, int) {
+            App* app = static_cast<App*>(userdata);
+            if (!files) return;
+            const std::lock_guard<std::mutex> lock(app->dialogMutex_);
+            for (; *files; ++files) app->dialogFolders_.emplace_back(*files);
+        },
+        this, window, nullptr, false);
+}
+
+void App::takeDialogFolders() {
+    std::vector<std::string> folders;
+    {
+        const std::lock_guard<std::mutex> lock(dialogMutex_);
+        folders.swap(dialogFolders_);
+    }
+    bool added = false;
+    for (const std::string& folder : folders) {
+        if (std::find(config.romFolders.begin(), config.romFolders.end(), folder) != config.romFolders.end())
+            continue;
+        config.romFolders.push_back(folder);
+        added = true;
+    }
+    if (added) {
+        config.save(base + "config.ini");
+        rescan();
+        toast("Carpeta añadida");
+    }
+}
+
+void App::removeFolder(std::size_t index) {
+    if (index >= config.romFolders.size()) return;
+    config.romFolders.erase(config.romFolders.begin() + static_cast<std::ptrdiff_t>(index));
+    config.save(base + "config.ini");
+    rescan();
 }
 
 void App::showScreen(Screen s) {
@@ -100,9 +176,30 @@ void App::toggleFullscreen() {
     SDL_SetWindowFullscreen(window, config.fullscreen);
 }
 
+// Pregunta antes de salir salvo que ya se preguntara o no esté activado.
+void App::requestExit() {
+    if (!config.confirmExit || askExit) { running = false; return; }
+    askExit = true;
+    if (screen == Screen::Playing) showScreen(Screen::PauseMenu);
+}
+
+// Portada automática: captura lo que se ve a los 30 s; nunca pisa una portada existente.
+void App::saveAutoCover() {
+    const std::string cover = coverPath(gameName());
+    std::error_code ec;
+    if (std::filesystem::exists(toPath(cover), ec)) return;
+    std::filesystem::create_directories(toPath(cover).parent_path(), ec);
+    SDL_Surface* s = SDL_CreateSurfaceFrom(kScreenW, kScreenH, SDL_PIXELFORMAT_XRGB8888,
+                                           const_cast<u32*>(nes.framebuffer()), kScreenW * 4);
+    if (!s) return;
+    SDL_SavePNG(s, cover.c_str());
+    SDL_DestroySurface(s);
+}
+
 void App::handleActions() {
     const Actions& a = input.actions();
     if (a.fullscreen) toggleFullscreen();
+    if (askExit) return;   // con la pregunta abierta solo actúa ImGui
     switch (screen) {
     case Screen::Playing:
         if (a.menu) { saveBattery(); showScreen(Screen::PauseMenu); break; }
@@ -118,8 +215,7 @@ void App::handleActions() {
         if ((a.back || a.menu) && !ui::capturesBack()) closeSettings();
         break;
     case Screen::Games:
-        if ((a.back || a.menu) && nes.loaded()) { showScreen(Screen::Playing); break; }
-        if (const std::string r = games.update(a); !r.empty()) openRom(r);
+        if ((a.back || a.menu) && nes.loaded() && !ui::capturesBack()) showScreen(Screen::Playing);
         break;
     }
 }
@@ -138,7 +234,11 @@ void App::emulate(int n) {
         nes.runFrame();
         if (i + 1 < n) nes.audio.drain(discarded);   // en turbo se descarta el sonido intermedio
     }
-    if (++frames_ % 1800 == 0) saveBattery();
+    playFrames_ += n;
+    const int before = coverFrames_;
+    coverFrames_ += n;
+    if (before < 1800 && coverFrames_ >= 1800) saveAutoCover();  // a los 30 s de juego
+    if (++frames_ % 1800 == 0) saveProgress();
 }
 
 void App::pushAudio() {
