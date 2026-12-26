@@ -18,6 +18,7 @@ struct Config {
     int audioLatencyMs = 40;      // 20-200
     float stickDeadzone = 0.5f;   // 0.1-0.9
     std::string lastRom;
+    bool pauseOnFocusLoss = true; // abre el menú de pausa si la ventana pierde el foco
 
     std::array<SDL_GamepadButton, IdxCount> pad{
         SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START,

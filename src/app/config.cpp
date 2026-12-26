@@ -85,6 +85,10 @@ bool Config::load(const std::string& path) {
             } else if (key == "latencia_ms") {
                 if (parseInt(value, i)) audioLatencyMs = std::clamp(i, 20, 200);
             }
+        } else if (section == "general") {
+            if (key == "pausar_sin_foco") {
+                if (parseBool(value, b)) pauseOnFocusLoss = b;
+            }
         } else if (section == "juego") {
             if (key == "ultima_rom") lastRom = value;
         } else if (section == "mando") {
@@ -116,6 +120,9 @@ bool Config::save(const std::string& path) const {
     if (!out) return false;
 
     out << "; Configuración del emulador\n\n";
+
+    out << "; General\n[general]\n";
+    out << "pausar_sin_foco = " << (pauseOnFocusLoss ? "si" : "no") << "\n\n";
 
     out << "; Video\n[video]\n";
     out << "escala = " << windowScale << '\n';
