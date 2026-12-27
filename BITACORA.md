@@ -83,3 +83,13 @@ Extras, sobre la misma base (estado sin imagen, volumen por canal y Game Genie e
 - El desplegable que escribió un agente leía fuera de su arreglo y cerraba el programa al abrir Ajustes > Emulación. Corregido.
 - La autoprueba admite `tecla*N` (mantener), los gatillos e imprime el cuadro de la consola. Con eso: el rebobinado vuelve atrás, cada F avanza un cuadro, con adelanto 2 la imagen es idéntica a la de dos cuadros después, y el código se añade, apaga y quita con el mando.
 - Sin probar: el ritmo de la cámara lenta en la ventana (lo pone el ciclo principal) y un mando físico.
+
+### Fase 7: más mappers
+
+- Nuevos: 5 (MMC5), 9 y 10 (MMC2 y MMC4), 69 (Sunsoft FME-7), 71 (Camerica) y 206 (Namco 108). Con los de antes son 14.
+- El núcleo gana ganchos que casi ningún cartucho usa: reloj por ciclo de CPU (FME-7), nametables propias, aviso de línea y de fase de sprites (MMC5) y lectura de CHR sin efectos, para que los sprites sin límite no muevan el pestillo del MMC2.
+- La imagen de Mega Man 4 y SMB3 no cambia (mismo hash). La emulación cuesta un 2-4 % más, medido contra el commit anterior compilando los dos igual.
+- El código que escribió un agente para 71, 206 y 69 tenía tres errores: el FME-7 nunca cambiaba de banco la CHR, los comandos 8 a 11 escribían en el registro equivocado (el 11, fuera del arreglo) y cargar un estado no restauraba los bancos del 206 ni del 69. Corregidos; las pruebas nuevas los cazan.
+- Pruebas: `tests/mapper_tests.cpp` (ROMs con los bancos numerados) dentro de `app_tests`. El MMC5, además, con sus ROMs de prueba: ExRAM ejecutable y bancos de CHR salen como se espera y guardar/cargar es determinista. `mmc5test` (la primera) dibuja sus diez franjas, pero no hay imagen de referencia.
+- Sin hacer: sonido extra del MMC5 y del FME-7, y la pantalla partida del MMC5.
+- Sin probar: ningún juego comercial de estos mappers. Para 9, 10, 69, 71 y 206 no hay ROMs de prueba en la carpeta.

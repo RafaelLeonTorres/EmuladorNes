@@ -22,7 +22,14 @@ u32 crc32(const std::vector<u8>& data) {
 
 Nes::Nes() : cpu(*this) {}
 
-void Nes::beforeAccess() { cycle_++; ppu.tick(); ppu.tick(); apu.tick(); if (audioOn) audio.push(apu.output()); }
+void Nes::beforeAccess() {
+    cycle_++;
+    ppu.tick();
+    ppu.tick();
+    apu.tick();
+    if (cpuClocked_) mapper->cpuClock();
+    if (audioOn) audio.push(apu.output());
+}
 void Nes::afterAccess() { ppu.tick(); }
 
 u8 Nes::read(u16 addr) {
@@ -134,6 +141,7 @@ bool Nes::load(const std::vector<u8>& romFile, std::string& error) {
     if (!m) return false;  // el juego anterior queda intacto
     mapper = std::move(m);
     ppu.connect(mapper.get());
+    cpuClocked_ = mapper->needsCpuClock();
     romCrc_ = crc32(romFile);
     powerOn();
     return true;

@@ -7,7 +7,11 @@ namespace nes {
 
 class Ppu {
 public:
-    void connect(Mapper* mapper) { mapper_ = mapper; }
+    void connect(Mapper* mapper) {
+        mapper_ = mapper;
+        ownNametables_ = mapper && mapper->ownsNametables();
+        lineHooks_ = mapper && mapper->needsPpuLines();
+    }
     void powerOn();  // todo a cero (memoria, registros, línea 0, punto 0, cuadro par)
     void reset();    // solo $2000, $2001, w, t, x y el búfer de $2007 a cero
 

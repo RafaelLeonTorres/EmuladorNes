@@ -104,7 +104,7 @@ bool mapperSupported(int m) {
     d.chr.assign(8192, 0);
     d.prgRam.assign(8192, 0);
     // chrIsRam queda false: makeBasicMapper puede preferir CHR-ROM; da igual para saber si existe.
-    return makeBasicMapper(d) != nullptr || m == 4;
+    return makeBasicMapper(d) || makeExtraMapper(d) || makeMmc2(d) || m == 4 || m == 5;
 }
 
 std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& error) {
@@ -132,7 +132,9 @@ std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& 
         cart.chr.assign(8192, 0);  // sin CHR-ROM: 8 KB de CHR-RAM
         cart.chrIsRam = true;
     }
-    cart.prgRam.assign(cart.mapper == 1 && cart.submapper == 0 && cart.battery ? 32768 : 8192, 0);
+    // MMC5 admite hasta 64 KB; MMC1 con batería (SOROM/SXROM), 32 KB.
+    const bool bigMmc1 = cart.mapper == 1 && cart.submapper == 0 && cart.battery;
+    cart.prgRam.assign(cart.mapper == 5 ? 65536 : bigMmc1 ? 32768 : 8192, 0);
     if (h.trainer) {
         // El trainer va a la PRG-RAM en $7100 (offset 0x1000), que siempre tiene 8 KB mínimo.
         std::memcpy(cart.prgRam.data() + 0x1000, file.data() + 16, 512);
@@ -140,7 +142,10 @@ std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& 
 
     const int mapper = cart.mapper;
     std::unique_ptr<Mapper> result = makeBasicMapper(cart);
+    if (!result) result = makeExtraMapper(cart);
+    if (!result) result = makeMmc2(cart);
     if (!result && mapper == 4) result = makeMmc3(std::move(cart));
+    else if (!result && mapper == 5) result = makeMmc5(std::move(cart));
     if (!result) {
         error = "Mapper " + std::to_string(mapper) + " no compatible todavía";
         return nullptr;

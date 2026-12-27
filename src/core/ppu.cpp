@@ -22,7 +22,10 @@ u8 Ppu::readMem(u16 addr) {
     addr &= 0x3FFF;
     mapper_->ppuAddress(addr, dots);
     if (addr < 0x2000) return mapper_->ppuRead(addr);
-    if (addr < 0x3F00) return vram_[mirrored(addr) * 0x400 + (addr & 0x3FF)];
+    if (addr < 0x3F00) {
+        if (ownNametables_) return mapper_->ntRead(addr, vram_.data());
+        return vram_[mirrored(addr) * 0x400 + (addr & 0x3FF)];
+    }
     return palette_[paletteIndex(addr)];
 }
 
@@ -30,7 +33,11 @@ void Ppu::writeMem(u16 addr, u8 value) {
     addr &= 0x3FFF;
     mapper_->ppuAddress(addr, dots);
     if (addr < 0x2000) { mapper_->ppuWrite(addr, value); return; }
-    if (addr < 0x3F00) { vram_[mirrored(addr) * 0x400 + (addr & 0x3FF)] = value; return; }
+    if (addr < 0x3F00) {
+        if (ownNametables_) mapper_->ntWrite(addr, value, vram_.data());
+        else vram_[mirrored(addr) * 0x400 + (addr & 0x3FF)] = value;
+        return;
+    }
     palette_[paletteIndex(addr)] = value & 0x3F;  // la paleta guarda solo 6 bits
 }
 

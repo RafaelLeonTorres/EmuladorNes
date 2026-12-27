@@ -37,6 +37,19 @@ public:
     virtual void ppuAddress(u16 /*addr*/, u64 /*dot*/) {}
 
     virtual bool irq() const { return false; }
+
+    // Lectura de CHR sin efectos, para los sprites de más de la opción sin límite.
+    virtual u8 ppuPeek(u16 addr) { return ppuRead(addr); }
+
+    // Ganchos que casi ningún cartucho usa. La consola pregunta una vez, al cargar, cuáles necesita.
+    virtual bool needsCpuClock() const { return false; }
+    virtual void cpuClock() {}                                             // una vez por ciclo de CPU
+    virtual bool ownsNametables() const { return false; }
+    virtual u8 ntRead(u16 /*addr*/, const u8* /*ciram*/) { return 0; }     // $2000-$3EFF; ciram: los 2 KB de la consola
+    virtual void ntWrite(u16 /*addr*/, u8 /*value*/, u8* /*ciram*/) {}
+    virtual bool needsPpuLines() const { return false; }
+    virtual void ppuLine(int /*line*/, bool /*rendering*/) {}              // al empezar cada línea (0-261)
+    virtual void fetchPhase(bool /*sprites*/, bool /*tallSprites*/) {}     // en los puntos 257 y 321, antes de leer patrones
     virtual void reset() {}
     virtual void serialize(StateIO& s);  // la base guarda prgRam, CHR-RAM y mirroring_. Los derivados la llaman primero
 
@@ -81,5 +94,8 @@ std::unique_ptr<Mapper> loadCartridge(const std::vector<u8>& file, std::string& 
 
 std::unique_ptr<Mapper> makeBasicMapper(CartData data);  // mappers.cpp: 0, 1, 2, 3, 7, 11, 66. nullptr si no es uno de esos
 std::unique_ptr<Mapper> makeMmc3(CartData data);         // mmc3.cpp: 4
+std::unique_ptr<Mapper> makeExtraMapper(CartData data);  // mappers_extra.cpp: 69, 71, 206. nullptr si no es uno de esos
+std::unique_ptr<Mapper> makeMmc2(CartData data);         // mmc2.cpp: 9 y 10. nullptr si no es uno de esos
+std::unique_ptr<Mapper> makeMmc5(CartData data);         // mmc5.cpp: 5
 
 } // namespace nes

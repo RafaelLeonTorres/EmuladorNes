@@ -149,7 +149,7 @@ void Ppu::fetchSprites() {
     }
 }
 
-// Lee los patrones con ppuRead directo, sin avisar al mapper: así no cambia la temporización
+// Lee los patrones con ppuPeek, sin avisar al mapper: así no cambia la temporización
 // de las IRQ (MMC3 cuenta las subidas de A12).
 void Ppu::fetchExtraSprites() {
     extraCount_ = 0;
@@ -163,7 +163,7 @@ void Ppu::fetchExtraSprites() {
         if (attr & 0x80) row = h - 1 - row;
         const int addr = h == 16 ? ((tile & 1) << 12) + (tile & 0xFE) * 16 + (row >= 8 ? 16 : 0) + (row & 7)
                                  : ((ctrl_ & 8) << 9) + tile * 16 + row;
-        u8 lo = mapper_->ppuRead(static_cast<u16>(addr)), hi = mapper_->ppuRead(static_cast<u16>(addr + 8));
+        u8 lo = mapper_->ppuPeek(static_cast<u16>(addr)), hi = mapper_->ppuPeek(static_cast<u16>(addr + 8));
         if (attr & 0x40) { lo = reverseBits(lo); hi = reverseBits(hi); }
         const auto i = static_cast<std::size_t>(extraCount_++);
         extraLo_[i] = lo; extraHi_[i] = hi; extraAttr_[i] = attr;
@@ -219,10 +219,12 @@ void Ppu::hblankDot() {
             shiftTileRegisters();
             loadTileRegisters();
             v_ = static_cast<u16>((v_ & ~0x041F) | (t_ & 0x041F));
+            if (lineHooks_) mapper_->fetchPhase(true, (ctrl_ & 0x20) != 0);
         }
         fetchSprites();
         return;
     }
+    if (dot == 321 && lineHooks_) mapper_->fetchPhase(false, (ctrl_ & 0x20) != 0);
     if (dot >= 322 && dot <= 337) shiftTileRegisters();
     if (dot <= 336) fetchTile();
     if (dot == 337) loadTileRegisters();
@@ -236,6 +238,7 @@ void Ppu::tick() {
         dot = 0;
         if (scanline == 261) { scanline = 0; oddFrame_ = !oddFrame_; }
         else ++scanline;
+        if (lineHooks_) mapper_->ppuLine(scanline, rendering_);
     } else {
         ++dot;
     }

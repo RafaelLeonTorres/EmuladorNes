@@ -16,6 +16,7 @@ u8 busPeek() const;                       // valor vivo (bit vencido = 0)
 void busDrive(u8 value, int lo, int hi);  // pone [lo,hi] de value en el bus y los refresca
 
 // Memoria interna de la PPU
+bool ownNametables_ = false, lineHooks_ = false;  // lo que pide el cartucho (ver Mapper)
 int mirrored(u16 addr) const;             // $2000-$3EFF -> tabla física 0-3
 static u8 paletteIndex(u16 addr) {        // espejos de la paleta: $10/$14/$18/$1C -> $00/$04/$08/$0C
     u8 i = static_cast<u8>(addr & 0x1F);

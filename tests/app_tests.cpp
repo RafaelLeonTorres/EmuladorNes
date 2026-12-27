@@ -532,7 +532,10 @@ static void testScaling() {
     CHECK(same);
 }
 
+int testMappers();  // mapper_tests.cpp: devuelve cuántas comprobaciones fallan
+
 int main() {
+    fails += testMappers();
     testCore();
     testRewind();
     testCheats();

@@ -60,9 +60,9 @@ Tus partidas quedan en `Partidas`: `.sav` es la batería del cartucho y `.estado
 
 ## Qué juegos funcionan
 
-Mappers 0, 1, 2, 3, 4, 7, 11 y 66, que cubren la mayor parte del catálogo de NES (NTSC). Si un juego usa otro, el programa lo dice.
+Mappers 0, 1, 2, 3, 4, 5, 7, 9, 10, 11, 66, 69, 71 y 206, que cubren la mayor parte del catálogo de NES (NTSC). Si un juego usa otro, el programa lo dice.
 
-No incluye: PAL, Famicom Disk System, sonido extra de cartuchos japoneses, ni las variantes raras de MMC3 y MMC1.
+No incluye: PAL, Famicom Disk System, el sonido extra de algunos cartuchos (MMC5 y Sunsoft 5B entre ellos), la pantalla partida del MMC5, ni las variantes raras de MMC3 y MMC1.
 
 ## Si algo falla
 

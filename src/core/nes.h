@@ -68,6 +68,7 @@ private:
     bool inDma_ = false;
     u64 cycle_ = 0;                                // ciclos de CPU; par = ciclo "get", impar = ciclo "put"
     u32 romCrc_ = 0;                               // identifica el juego dentro del estado guardado
+    bool cpuClocked_ = false;                      // el cartucho cuenta ciclos de CPU
 };
 
 } // namespace nes
