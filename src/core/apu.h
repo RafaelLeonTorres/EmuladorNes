@@ -23,6 +23,7 @@ public:
     void dmcDeliver(u8 value);
 
     float output() const;  // mezcla no lineal de este instante, de 0.0 a ~1.0
+    void setVolumes(const std::array<float, 5>& volumes);  // pulso 1, pulso 2, triángulo, ruido y DMC; 1 = normal
     void serialize(StateIO& s);
 
 private:

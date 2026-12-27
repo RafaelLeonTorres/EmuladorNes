@@ -5,6 +5,7 @@
 #include "apu.h"
 #include "common.h"
 #include "cpu.h"
+#include "genie.h"
 #include "mapper.h"
 #include "ppu.h"
 #include "resampler.h"
@@ -28,8 +29,10 @@ public:
     void setButtons(int player, u8 buttons);       // player 0 o 1; combinación de Button
     const u32* framebuffer() const { return ppu.pixels.data(); }
 
-    std::vector<u8> saveState();                   // vacío si no hay juego
-    bool loadState(const std::vector<u8>& data);   // si los datos no son válidos devuelve false y NO altera la partida
+    // Vacío si no hay juego. Sin imagen ocupa 20 veces menos; al cargarlo se conserva la que hay.
+    std::vector<u8> saveState(bool picture = true);
+    // Si los datos no son válidos devuelve false y NO altera la partida. resetAudio=false: run-ahead.
+    bool loadState(const std::vector<u8>& data, bool resetAudio = true);
 
     // CpuBus
     u8 read(u16 addr) override;
@@ -44,6 +47,8 @@ public:
     Apu apu;
     Resampler audio;
     std::unique_ptr<Mapper> mapper;
+    std::vector<Cheat> cheats;                     // Game Genie: cambian lo que se lee de $8000-$FFFF
+    bool audioOn = true;                           // false en los cuadros que no deben sonar
 
 private:
     void beforeAccess();                           // 2 puntos de PPU + APU

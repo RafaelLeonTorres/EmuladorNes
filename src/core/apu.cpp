@@ -290,13 +290,26 @@ float Apu::output() const {
     return mix_;
 }
 
+void Apu::setVolumes(const std::array<float, 5>& volumes) {
+    volume_ = volumes;
+    flat_ = true;
+    for (const float v : volume_) flat_ = flat_ && v == 1.0f;
+    mixDirty_ = true;
+}
+
 float Apu::mix() const {
-    const u8 p = static_cast<u8>(pulseLevel(pulse_[0]) + pulseLevel(pulse_[1]));
+    const u8 p1 = pulseLevel(pulse_[0]), p2 = pulseLevel(pulse_[1]);
     // el triángulo entrega su posición actual aunque esté detenido
     const u8 t = tri_.step < 16 ? static_cast<u8>(15 - tri_.step) : static_cast<u8>(tri_.step - 16);
     const u8 n = (noise_.len.count && !(noise_.shift & 1)) ? noise_.env.level() : static_cast<u8>(0);
-    const std::size_t tndIndex = static_cast<std::size_t>(3) * t + static_cast<std::size_t>(2) * n + dmc_.level;
-    return pulseTable_[p] + tndTable_[tndIndex];
+    if (flat_) {
+        const std::size_t tndIndex = static_cast<std::size_t>(3) * t + static_cast<std::size_t>(2) * n + dmc_.level;
+        return pulseTable_[static_cast<std::size_t>(p1) + p2] + tndTable_[tndIndex];
+    }
+    // Con volúmenes: la misma curva que las tablas, con niveles fraccionarios.
+    const float p = volume_[0] * p1 + volume_[1] * p2;
+    const float tnd = 3.0f * volume_[2] * t + 2.0f * volume_[3] * n + volume_[4] * dmc_.level;
+    return (p > 0.0f ? 95.52f / (8128.0f / p + 100.0f) : 0.0f) + (tnd > 0.0f ? 163.67f / (24329.0f / tnd + 100.0f) : 0.0f);
 }
 
 void Apu::serialize(StateIO& s) {

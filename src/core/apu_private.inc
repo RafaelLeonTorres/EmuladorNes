@@ -64,6 +64,8 @@ u8 frameResetIn_ = 0;       // ciclos que faltan para aplicar la escritura de $4
 std::array<float, 31> pulseTable_{};
 // La mezcla solo se recalcula cuando algún canal cambia de valor (no se guarda en el estado).
 float mix() const;
+std::array<float, 5> volume_{1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // opción: no se guarda en el estado
+bool flat_ = true;                                           // todos a 1: valen las tablas
 mutable float mix_ = 0.0f;
 mutable bool mixDirty_ = true;
 std::array<float, 203> tndTable_{};

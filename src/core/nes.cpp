@@ -22,7 +22,7 @@ u32 crc32(const std::vector<u8>& data) {
 
 Nes::Nes() : cpu(*this) {}
 
-void Nes::beforeAccess() { cycle_++; ppu.tick(); ppu.tick(); apu.tick(); audio.push(apu.output()); }
+void Nes::beforeAccess() { cycle_++; ppu.tick(); ppu.tick(); apu.tick(); if (audioOn) audio.push(apu.output()); }
 void Nes::afterAccess() { ppu.tick(); }
 
 u8 Nes::read(u16 addr) {
@@ -103,7 +103,8 @@ u8 Nes::busRead(u16 addr) {
         return static_cast<u8>((openBus_ & 0xE0) | bit);
     }
     if (addr < 0x4020) return openBus_;
-    return mapper->cpuRead(addr, openBus_);
+    const u8 v = mapper->cpuRead(addr, openBus_);
+    return addr >= 0x8000 && !cheats.empty() ? applyCheats(cheats, addr, v) : v;
 }
 
 void Nes::busWrite(u16 addr, u8 value) {
@@ -181,10 +182,11 @@ void Nes::serialize(StateIO& s) {
     s.io(cycle_);
 }
 
-std::vector<u8> Nes::saveState() {
+std::vector<u8> Nes::saveState(bool picture) {
     if (!mapper) return {};
     auto s = StateIO::writer();
-    u32 magic = 0x3153454E, version = 1, crc = romCrc_;
+    s.picture = picture;
+    u32 magic = 0x3153454E, version = picture ? 1 : 2, crc = romCrc_;
     s.io(magic);
     s.io(version);
     s.io(crc);
@@ -192,19 +194,21 @@ std::vector<u8> Nes::saveState() {
     return s.take();
 }
 
-bool Nes::loadState(const std::vector<u8>& data) {
+bool Nes::loadState(const std::vector<u8>& data, bool resetAudio) {
     if (!mapper) return false;
     auto s = StateIO::reader(data);
     u32 magic = 0, version = 0, crc = 0;
     s.io(magic);
     s.io(version);
     s.io(crc);
-    if (!s.ok() || magic != 0x3153454E || version != 1 || crc != romCrc_) return false;
-    const auto backup = saveState();
+    if (!s.ok() || magic != 0x3153454E || (version != 1 && version != 2) || crc != romCrc_) return false;
+    s.picture = version == 1;
+    const auto backup = saveState(s.picture);
     serialize(s);
     if (!s.ok() || !s.atEnd()) {
         // Restauramos desde el backup: tres campos y serialize, igual que al guardar.
         auto r = StateIO::reader(backup);
+        r.picture = s.picture;
         u32 m = magic, v = version, c = crc;
         r.io(m);
         r.io(v);
@@ -212,7 +216,7 @@ bool Nes::loadState(const std::vector<u8>& data) {
         serialize(r);
         return false;
     }
-    audio.clear();
+    if (resetAudio) audio.clear();
     return true;
 }
 

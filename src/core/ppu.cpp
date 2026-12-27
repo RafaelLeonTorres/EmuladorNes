@@ -278,7 +278,7 @@ void Ppu::serialize(StateIO& s) {
     s.io(inRange_); s.io(evalDone_); s.io(bugCounter_);
     s.io(sprite0Next_); s.io(sprite0Line_);
     s.io(busValue_); s.io(busRefresh_);
-    s.io(pixels);
+    if (s.picture) s.io(pixels);
     spriteLineDirty_ = true;  // al cargar, los planos de sprites son otros
 }
 

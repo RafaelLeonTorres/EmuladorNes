@@ -39,6 +39,8 @@ public:
         if (size) raw(v.data(), size);
     }
 
+    bool picture = true;  // false: el estado no lleva la imagen (rebobinado y run-ahead)
+
     bool saving() const { return saving_; }
     bool ok() const { return ok_; }
     bool atEnd() const { return pos_ == data_.size(); }

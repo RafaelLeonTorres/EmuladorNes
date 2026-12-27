@@ -34,6 +34,28 @@ static std::vector<u8> fakeRom(int mapper, int prgBanks, int chrBanks, bool batt
     return r;
 }
 
+static void testCore() {
+    Cheat c;
+    CHECK(decodeGameGenie("SXIOPO", c) && c.addr == 0x91D9 && c.data == 0xAD && c.compare == -1);
+    CHECK(decodeGameGenie("zexpygla", c) && c.addr == 0x94A7 && c.data == 0x02 && c.compare == 0x03);
+    CHECK(!decodeGameGenie("SXIOP", c) && !decodeGameGenie("SXIOPB", c));
+
+    const auto console = std::make_unique<Nes>();
+    std::string err;
+    CHECK(console->load(fakeRom(0, 1, 1, false), err));
+    console->runFrame();
+    const auto full = console->saveState();
+    const auto light = console->saveState(false);  // sin imagen
+    CHECK(!light.empty() && full.size() == light.size() + kScreenW * kScreenH * 4);
+    console->runFrame();
+    CHECK(console->loadState(light) && console->saveState(false) == light);
+    CHECK(console->loadState(full) && console->saveState() == full);
+
+    // El código cambia lo que se lee de la ROM; con comparación, solo si el byte coincide.
+    console->cheats = {{0x8000, 0x5A, -1}, {0x8001, 0x5B, 0x77}};
+    CHECK(console->read(0x8000) == 0x5A && console->read(0x8001) == 0x00);
+}
+
 static void testHeader() {
     RomHeader h;
     std::string err;
@@ -461,6 +483,7 @@ static void testScaling() {
 }
 
 int main() {
+    testCore();
     testPpuOptions();
     testScaling();
     testHeader();
