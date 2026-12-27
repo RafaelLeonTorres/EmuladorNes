@@ -15,7 +15,8 @@ Pending pending;
 
 const char* const kButtonRows[IdxCount] = {"A", "B", "Select", "Start", "Arriba", "Abajo", "Izquierda", "Derecha", "Turbo A", "Turbo B"};
 const char* const kHotRows[HotCount] = {"Menú de pausa", "Guardar estado", "Cargar estado", "Ranura anterior", "Ranura siguiente",
-    "Pausa", "Reiniciar", "Avance rápido", "Captura", "Pantalla completa"};
+    "Pausa", "Reiniciar", "Avance rápido", "Captura", "Pantalla completa",
+    "Rebobinar", "Cámara lenta", "Avanzar un cuadro"};
 
 // Nombre según la distribución del teclado (en uno en español, la Ñ se llama Ñ).
 std::string keyText(SDL_Scancode sc) {

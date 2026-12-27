@@ -46,8 +46,9 @@ void drawFrame(App& app) {
     else if (app.screen == Screen::Settings) ui::drawSettings(app);
     else if (app.screen == Screen::Slots) ui::drawSlots(app);
     else if (app.screen == Screen::Resume) ui::drawResume(app);
+    else if (app.screen == Screen::Cheats) ui::drawCheats(app);
     // En la biblioteca y en Ajustes el aviso va arriba: abajo taparía datos o botones.
-    const bool top = app.screen == Screen::Games || app.screen == Screen::Settings;
+    const bool top = app.screen == Screen::Games || app.screen == Screen::Settings || app.screen == Screen::Cheats;
     if (app.paused && app.screen == Screen::Playing) ui::drawToast("Pausa  (P para seguir)", top);
     else if (SDL_GetTicks() < app.toastUntil) ui::drawToast(app.toastText, top);
     ui::drawExitConfirm(app);
@@ -83,6 +84,20 @@ void step(App& app, int frames) {
     drawFrame(app);
 }
 
+// Avance rápido: varios cuadros por vuelta. Cámara lenta: vueltas más largas.
+struct Pace {
+    int frames = 1;
+    double stretch = 1.0;
+};
+
+Pace pace(const App& app) {
+    Pace p;
+    if (app.screen != Screen::Playing || app.paused || app.input.rewinding()) return p;
+    if (app.input.fastForward()) p.frames = app.config.fastSpeed;
+    else if (app.input.slowMotion()) p.stretch = 100.0 / app.config.slowPercent;
+    return p;
+}
+
 const char* screenName(Screen s) {
     switch (s) {
     case Screen::Games: return "games";
@@ -91,12 +106,13 @@ const char* screenName(Screen s) {
     case Screen::Settings: return "settings";
     case Screen::Slots: return "slots";
     case Screen::Resume: return "resume";
+    case Screen::Cheats: return "cheats";
     }
     return "?";
 }
 
 // Mando virtual para probar los menús: --pad "leftshoulder+rightshoulder dpdown a" (nombres de SDL).
-// Imprime la pantalla en la que queda cada paso.
+// "key:R*40" mantiene la pulsación 40 cuadros. Imprime la pantalla y el cuadro de la consola tras cada paso.
 void playPadScript(App& app, const std::string& script) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
@@ -116,7 +132,7 @@ void playPadScript(App& app, const std::string& script) {
     std::vector<float> discarded;
     auto run = [&](int n) {
         for (int i = 0; i < n; ++i) {
-            step(app, 1);
+            step(app, pace(app).frames);
             SDL_RenderPresent(app.renderer);
             discarded.clear();
             app.nes.audio.drain(discarded);
@@ -126,22 +142,34 @@ void playPadScript(App& app, const std::string& script) {
     run(3);
     std::istringstream tokens(script);
     for (std::string token; tokens >> token;) {
+        const std::string typed = token;
+        int hold = 3;
+        if (const auto star = token.find('*'); star != std::string::npos) {
+            hold = std::atoi(token.c_str() + star + 1);
+            token.resize(star);
+        }
         std::vector<SDL_GamepadButton> buttons;
+        std::vector<int> triggers;  // son ejes, no botones
         SDL_Scancode key = SDL_SCANCODE_UNKNOWN;
         std::istringstream parts(token);
         for (std::string name; std::getline(parts, name, '+');) {
             if (name.starts_with("key:")) key = SDL_GetScancodeFromName(name.c_str() + 4);
+            else if (name == "lefttrigger") triggers.push_back(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+            else if (name == "righttrigger") triggers.push_back(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
             else buttons.push_back(SDL_GetGamepadButtonFromString(name.c_str()));
         }
         // SDL no tiene teclado virtual: la prueba escribe en el estado que lee Input.
         bool* keys = const_cast<bool*>(SDL_GetKeyboardState(nullptr));
         for (const SDL_GamepadButton b : buttons) SDL_SetJoystickVirtualButton(joy, b, true);
+        for (const int a : triggers) SDL_SetJoystickVirtualAxis(joy, a, 32767);
         if (key != SDL_SCANCODE_UNKNOWN) keys[key] = true;
-        run(3);
+        run(hold);
         for (const SDL_GamepadButton b : buttons) SDL_SetJoystickVirtualButton(joy, b, false);
+        for (const int a : triggers) SDL_SetJoystickVirtualAxis(joy, a, -32768);
         if (key != SDL_SCANCODE_UNKNOWN) keys[key] = false;
         run(3);
-        std::printf("%s -> %s%s\n", token.c_str(), screenName(app.screen), app.running ? "" : " (sale)");
+        std::printf("%s -> %s cuadro=%llu%s\n", typed.c_str(), screenName(app.screen),
+                    static_cast<unsigned long long>(app.nes.ppu.frameCount), app.running ? "" : " (sale)");
     }
     // El mando se queda conectado (SDL_Quit lo libera) para que la captura no muestre "Mando desconectado".
 }
@@ -193,8 +221,10 @@ int main(int argc, char** argv) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "No se pudo iniciar la interfaz", SDL_GetError(), nullptr);
             return 1;
         }
-        if (!app.audio.open(app.config.audioLatencyMs)) { /* sigue sin sonido */ }
+        if (!app.audio.open(app.config.audioLatencyMs, app.config.audioDevice)) { /* sigue sin sonido */ }
         app.applyVideo();
+        app.applyAudio();
+        app.applyRewind();
         app.library.loadData(app.base + "biblioteca.tsv");
         app.rescan();
 
@@ -224,6 +254,7 @@ int main(int argc, char** argv) {
             if (screenArg == "games") app.showGames();
             else if (screenArg == "pause") app.showScreen(Screen::PauseMenu);
             else if (screenArg == "settings") app.openSettings();
+            else if (screenArg == "cheats") app.showScreen(Screen::Cheats);
             if (!padScript.empty()) playPadScript(app, padScript);
             if (!shot.empty()) {
                 for (int i = 0; i < 5; ++i) {
@@ -245,15 +276,13 @@ int main(int argc, char** argv) {
         const double period = 1e9 / kFrameHz;
         double next = static_cast<double>(SDL_GetTicksNS());
         while (app.running) {
-            const bool turbo = app.input.fastForward() && app.screen == Screen::Playing && !app.paused;
+            const Pace speed = pace(app);
+            const double frame = period * speed.stretch;
             const double now = static_cast<double>(SDL_GetTicksNS());
-            if (turbo) next = now;
-            else {
-                next += period;
-                if (now - next > 3 * period) next = now;  // muy atrasado: vuelve a empezar la cuenta
-                else if (next > now) SDL_DelayPrecise(static_cast<Uint64>(next - now));
-            }
-            step(app, turbo ? 4 : 1);
+            next += frame;
+            if (now - next > 3 * frame) next = now;  // muy atrasado: vuelve a empezar la cuenta
+            else if (next > now) SDL_DelayPrecise(static_cast<Uint64>(next - now));
+            step(app, speed.frames);
             SDL_RenderPresent(app.renderer);
             app.pushAudio();
         }

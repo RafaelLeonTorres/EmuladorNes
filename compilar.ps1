@@ -1,4 +1,4 @@
-# Compila con Visual Studio y deja NesEmu.exe y SDL3.dll en la carpeta principal.
+﻿# Compila con Visual Studio y deja NesEmu.exe y SDL3.dll en la carpeta principal.
 #   .\compilar.ps1             compila
 #   .\compilar.ps1 -Pruebas    compila y corre las ROMs de prueba (tests\nes-test-roms)
 param([switch]$Pruebas)
@@ -28,6 +28,6 @@ if ($Pruebas) {
     $salida = "$raiz\build\guion.txt"
     Start-Process "$raiz\build\Release\NesEmu.exe" -Wait -RedirectStandardOutput $salida `
         -ArgumentList '--autotest 30 --pad "leftshoulder+rightshoulder a" tests\nes-test-roms\other\nestest.nes'
-    if ((Get-Content $salida) -contains 'a -> play') { 'Menús OK' }
+    if ((Get-Content $salida) -match '^a -> play ') { 'Menús OK' }
     else { Write-Warning 'Falló la prueba de menús'; Get-Content $salida }
 }

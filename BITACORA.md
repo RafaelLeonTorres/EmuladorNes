@@ -67,9 +67,19 @@ Resultados de partida, que ninguna fase debe empeorar:
 - Corregido en la revisión: las combinaciones con LT o RT no se volvían a leer, la captura admitía más de dos botones y una tecla suelta le quitaba la caducidad, y RePág/AvPág dejaron de pasar página.
 - Agentes: 3 encargos (`r11a`, `r11b`).
 
-### Fase 6: rendimiento
+### Fase 6: rendimiento y extras
 
 - El núcleo pasa de unas 5 veces el tiempo real a 6,5-8 veces (de 292-349 a 386-485 cuadros por segundo con `headless`, según el juego). La meta de 10 veces no se alcanzó.
 - Cambios: compilación con `/Ob3`; los sprites de cada línea se componen una vez; la PPU decide primero la línea; la APU solo recalcula la mezcla cuando cambia un canal; menos divisiones en los mappers.
 - La imagen (1190 cuadros de 5 juegos, con y sin límite de sprites) y el WAV son idénticos a los de antes.
 - PGO daría otro 20-27 % (470-606). No se integra: habría que entrenar `NesEmu.exe` al compilar con una ROM que el repositorio no trae.
+
+Extras, sobre la misma base (estado sin imagen, volumen por canal y Game Genie en el núcleo):
+
+- Rebobinado (R o LT+RT) a doble velocidad: un estado cada dos cuadros, hasta 2 minutos. De fábrica 30 s, unos 20 MB.
+- Avance rápido de 2x a 8x. Antes iba sin límite; ahora es un multiplicador y de fábrica es 4x. Cámara lenta al 25, 50 o 75 % (Q), cuadro a cuadro (F) y adelanto de 0 a 2 cuadros.
+- Trucos Game Genie en el menú de pausa, un archivo por juego en `Trucos`.
+- Audio: silencio, elegir la salida, volumen por canal, y la latencia se aplica al momento.
+- El desplegable que escribió un agente leía fuera de su arreglo y cerraba el programa al abrir Ajustes > Emulación. Corregido.
+- La autoprueba admite `tecla*N` (mantener), los gatillos e imprime el cuadro de la consola. Con eso: el rebobinado vuelve atrás, cada F avanza un cuadro, con adelanto 2 la imagen es idéntica a la de dos cuadros después, y el código se añade, apaga y quita con el mando.
+- Sin probar: el ritmo de la cámara lenta en la ventana (lo pone el ciclo principal) y un mando físico.

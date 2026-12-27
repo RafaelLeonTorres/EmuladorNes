@@ -56,6 +56,7 @@ void drawSettings(App& app) {
             ImGui::Checkbox("Guardar al salir y ofrecer continuar", &c.autoSave);
             ImGui::EndTabItem();
         }
+        if (ImGui::BeginTabItem("Emulación")) { drawEmulationTab(app); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Video")) {
             ImGui::Combo("Tamaño", &c.scaleMode, "Ajustar a la ventana\0Múltiplo entero\0Estirar\0");
             ImGui::Combo("Proporción", &c.aspect, "Televisor (8:7)\0""4:3\0Píxel cuadrado\0");
@@ -80,14 +81,7 @@ void drawSettings(App& app) {
             ImGui::Checkbox("Mostrar FPS", &c.showFps);
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Audio")) {
-            int vol = static_cast<int>(c.volume * 100.0f + 0.5f);
-            if (ImGui::SliderInt("Volumen", &vol, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp))
-                c.volume = static_cast<float>(vol) / 100.0f;
-            ImGui::SliderInt("Latencia (ms)", &c.audioLatencyMs, 20, 200, "%d", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::TextDisabled("La latencia se aplica al volver a abrir el programa.");
-            ImGui::EndTabItem();
-        }
+        if (ImGui::BeginTabItem("Audio")) { drawAudioTab(app); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Controles")) { drawControlsTab(app); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Atajos")) { drawHotkeysTab(app); ImGui::EndTabItem(); }
         if (ImGui::BeginTabItem("Carpetas")) {

@@ -21,12 +21,33 @@ AudioOut::~AudioOut() {
     if (stream_) SDL_DestroyAudioStream(stream_);
 }
 
-bool AudioOut::open(int latencyMs) {
+std::vector<std::string> AudioOut::devices() {
+    std::vector<std::string> names;
+    int count = 0;
+    SDL_AudioDeviceID* ids = SDL_GetAudioPlaybackDevices(&count);
+    for (int i = 0; i < count; ++i)
+        if (const char* name = SDL_GetAudioDeviceName(ids[i])) names.emplace_back(name);
+    SDL_free(ids);
+    return names;
+}
+
+bool AudioOut::open(int latencyMs, const std::string& device) {
     latencyMs_ = latencyMs;
     if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
+    if (stream_) SDL_DestroyAudioStream(stream_);
+    stream_ = nullptr;
+    paused_ = false;
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "256");
     const SDL_AudioSpec spec{SDL_AUDIO_F32, 1, kRate};
-    stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+    SDL_AudioDeviceID id = SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK;
+    int count = 0;
+    SDL_AudioDeviceID* ids = SDL_GetAudioPlaybackDevices(&count);
+    for (int i = 0; i < count; ++i) {
+        const char* name = SDL_GetAudioDeviceName(ids[i]);
+        if (name && device == name) id = ids[i];
+    }
+    SDL_free(ids);
+    stream_ = SDL_OpenAudioDeviceStream(id, &spec, nullptr, nullptr);
     if (!stream_) return false;
     silence(stream_, latencyMs_);
     return SDL_ResumeAudioStreamDevice(stream_);

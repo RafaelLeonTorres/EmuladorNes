@@ -144,6 +144,9 @@ void Input::update() {
     now.accept = south || start || (k[SDL_SCANCODE_RETURN] && !alt);
     now.back = east || k[SDL_SCANCODE_ESCAPE];
     fastForward_ = hot(HotFast);
+    rewinding_ = hot(HotRewind);
+    slowMotion_ = hot(HotSlow);
+    now.frameStep = hot(HotFrame);
 
     // Mientras se reasigna un control no salen acciones ni botones.
     if (capture_ != Capture::None) {
@@ -151,7 +154,7 @@ void Input::update() {
         held_ = now;          // al terminar, lo que siga pulsado no cuenta como nuevo
         actions_ = {};
         buttons_ = {};
-        fastForward_ = false;
+        fastForward_ = rewinding_ = slowMotion_ = false;
         return;
     }
 
@@ -164,6 +167,7 @@ void Input::update() {
     actions_.prevSlot = now.prevSlot && !held_.prevSlot;
     actions_.nextSlot = now.nextSlot && !held_.nextSlot;
     actions_.screenshot = now.screenshot && !held_.screenshot;
+    actions_.frameStep = now.frameStep && !held_.frameStep;
     actions_.fullscreen = now.fullscreen && !held_.fullscreen;
     actions_.up = now.up && !held_.up;
     actions_.down = now.down && !held_.down;

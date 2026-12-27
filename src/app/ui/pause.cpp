@@ -36,6 +36,7 @@ void drawPauseMenu(App& app) {
         app.screenshot();
         app.showScreen(Screen::Playing);
     }
+    if (ImGui::Button("Trucos", full)) app.showScreen(Screen::Cheats);
     if (ImGui::Button("Ajustes", full)) app.openSettings();
     if (ImGui::Button("Biblioteca", full)) app.showGames();
     if (ImGui::Button("Salir", full)) app.requestExit();

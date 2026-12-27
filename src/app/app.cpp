@@ -6,10 +6,12 @@
 #include "ui/ui.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <ctime>
 #include <filesystem>
 #include <system_error>
+#include <utility>
 
 namespace nes {
 namespace {
@@ -64,6 +66,9 @@ bool App::openRom(const std::string& path) {
     paused = false;
     slot = saves::latestSlot(base + "Partidas/", gameName());
     undo_.clear();
+    rewind_.clear();
+    sinceSnapshot_ = 0;
+    loadCheats();
     touched_ = false;
     resumePending_ = config.autoSave && saves::canResume(saves::autoPath(base + "Partidas/", gameName()), savePath(".sav"));
     showScreen(Screen::Playing);   // deja waitRelease_ = true y reanuda el audio
@@ -188,6 +193,40 @@ void App::applyVideo() {
     }
 }
 
+void App::applyAudio() {
+    std::array<float, 5> volumes{};
+    for (std::size_t i = 0; i < volumes.size(); ++i) volumes[i] = static_cast<float>(config.channelVolume[i]) / 100.0f;
+    nes.apu.setVolumes(volumes);
+}
+
+void App::reopenAudio() {
+    if (!audio.open(config.audioLatencyMs, config.audioDevice)) toast("No se pudo abrir la salida de sonido");
+    audio.setPaused(screen != Screen::Playing || paused);
+}
+
+void App::applyRewind() {
+    rewind_.setCapacity(static_cast<std::size_t>(config.rewindSeconds) * 30);  // un estado cada dos cuadros
+}
+
+void App::loadCheats() {
+    cheatList = cheats::load(base + "Trucos/" + gameName() + ".txt");
+    nes.cheats = cheats::active(cheatList);
+}
+
+void App::setCheats(std::vector<CheatEntry> list) {
+    cheatList = std::move(list);
+    nes.cheats = cheats::active(cheatList);
+    if (!cheats::save(base + "Trucos/" + gameName() + ".txt", cheatList)) toast("No se pudieron guardar los trucos");
+}
+
+void App::stepFrame() {
+    paused = true;
+    audio.setPaused(true);
+    nes.audioOn = false;  // un cuadro suelto sonaría como un chasquido al seguir
+    emulate(1);
+    nes.audioOn = true;
+}
+
 void App::handleActions() {
     const Actions& a = input.actions();
     if (a.fullscreen) toggleFullscreen();
@@ -197,6 +236,7 @@ void App::handleActions() {
         if (a.menu) { saveBattery(); showScreen(Screen::PauseMenu); break; }
         if (a.pause) { paused = !paused; audio.setPaused(paused); }
         if (a.reset) { nes.reset(); toast("Reiniciado"); }
+        if (a.frameStep) stepFrame();
         if (a.saveState) saveState();
         if (a.loadState) loadState();
         if (a.prevSlot) changeSlot(-1);
@@ -213,6 +253,7 @@ void App::handleActions() {
         if ((a.back || a.menu) && nes.loaded() && !ui::capturesBack()) showScreen(Screen::Playing);
         break;
     case Screen::Slots:
+    case Screen::Cheats:
         if ((a.back || a.menu) && !ui::capturesBack()) showScreen(Screen::PauseMenu);
         break;
     case Screen::Resume:
@@ -229,11 +270,37 @@ void App::emulate(int n) {
     }
     nes.setButtons(0, b0);
     nes.setButtons(1, b1);
-    nes.audio.setRate(audio.targetRate());
+    if (input.rewinding() && rewind_.enabled()) {
+        std::vector<u8> state;
+        if (rewind_.pop(state) && nes.loadState(state, false)) {
+            nes.audioOn = false;
+            nes.runFrame();   // el estado no lleva imagen: un cuadro la vuelve a dibujar
+            nes.audioOn = true;
+        }
+        sinceSnapshot_ = 0;
+        return;
+    }
+    // A cámara lenta cada cuadro dura más, así que su sonido se estira.
+    const double stretch = n == 1 && input.slowMotion() ? 100.0 / config.slowPercent : 1.0;
+    nes.audio.setRate(audio.targetRate() * stretch);
     std::vector<float> discarded;
     for (int i = 0; i < n; ++i) {
         nes.runFrame();
         if (i + 1 < n) nes.audio.drain(discarded);   // en turbo se descarta el sonido intermedio
+        if (rewind_.enabled() && ++sinceSnapshot_ >= 2) {
+            sinceSnapshot_ = 0;
+            rewind_.push(nes.saveState(false));
+        }
+    }
+    // Run-ahead: se adelanta N cuadros en silencio y se vuelve atrás. El estado no lleva imagen,
+    // así que en pantalla queda la adelantada y el juego responde N cuadros antes.
+    if (n == 1 && config.runAhead > 0) {
+        const std::vector<u8> real = nes.saveState(false);
+        const bool sound = nes.audioOn;
+        nes.audioOn = false;
+        for (int i = 0; i < config.runAhead; ++i) nes.runFrame();
+        nes.audioOn = sound;
+        nes.loadState(real, false);
     }
     playFrames_ += n;
     const int before = coverFrames_;
@@ -246,7 +313,7 @@ void App::emulate(int n) {
 void App::pushAudio() {
     std::vector<float> samples;
     nes.audio.drain(samples);
-    audio.push(samples, config.volume);
+    audio.push(samples, config.mute ? 0.0f : config.volume);
 }
 
 } // namespace nes

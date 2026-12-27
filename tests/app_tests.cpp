@@ -5,12 +5,16 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <system_error>
 #include <vector>
+#include "../src/app/cheats.h"
 #include "../src/app/config.h"
 #include "../src/app/files.h"
 #include "../src/app/input.h"
 #include "../src/app/library.h"
+#include "../src/app/rewind.h"
 #include "../src/app/saves.h"
 #include "../src/app/scaling.h"
 #include "../src/core/mapper.h"
@@ -54,6 +58,39 @@ static void testCore() {
     // El código cambia lo que se lee de la ROM; con comparación, solo si el byte coincide.
     console->cheats = {{0x8000, 0x5A, -1}, {0x8001, 0x5B, 0x77}};
     CHECK(console->read(0x8000) == 0x5A && console->read(0x8001) == 0x00);
+}
+
+static void testRewind() {
+    RewindBuffer r;
+    std::vector<u8> s;
+    r.push({1});
+    CHECK(!r.enabled() && !r.pop(s));  // sin capacidad no guarda nada
+    r.setCapacity(2);
+    r.push({1});
+    r.push({2});
+    r.push({3});
+    CHECK(r.size() == 2 && r.pop(s) && s == std::vector<u8>{3});
+    CHECK(r.pop(s) && s == std::vector<u8>{2} && !r.pop(s));
+    r.push({4});
+    r.push({5});
+    r.setCapacity(1);
+    CHECK(r.size() == 1 && r.pop(s) && s == std::vector<u8>{5});
+}
+
+static void testCheats() {
+    const fs::path dir = fs::temp_directory_path() / "nesemu_prueba_trucos";
+    const std::string file = toUtf8(dir / "Juego.txt");
+    CHECK(cheats::save(file, {{"SXIOPO", "Vidas infinitas", true}, {"ZEXPYGLA", "", false}}));
+    const auto list = cheats::load(file);
+    CHECK(list.size() == 2 && list[0].code == "SXIOPO" && list[0].name == "Vidas infinitas" && list[0].enabled);
+    CHECK(list.size() == 2 && list[1].code == "ZEXPYGLA" && list[1].name.empty() && !list[1].enabled);
+    CHECK(cheats::active(list).size() == 1);
+    std::ofstream(toPath(file), std::ios::binary) << "1 sxiopo con minusculas\r\n1 ABC mal\nx SXIOPO\n\n";
+    const auto typed = cheats::load(file);
+    CHECK(typed.size() == 1 && typed[0].code == "SXIOPO" && typed[0].name == "con minusculas");
+    CHECK(cheats::save(file, {}) && !fs::exists(toPath(file)));
+    std::error_code ec;
+    fs::remove_all(dir, ec);
 }
 
 static void testHeader() {
@@ -164,6 +201,19 @@ static void testConfig() {
     CHECK(m.load(toUtf8(file)));
     CHECK(m.keys == k.keys && m.pad == k.pad && m.keys2 == k.keys2 && m.hotKeys == k.hotKeys && m.hotPad == k.hotPad);
     CHECK(m.swapPads && m.allowOpposite && m.turboHz == 30);
+    Config e;  // emulación y audio
+    e.fastSpeed = 8;
+    e.slowPercent = 25;
+    e.rewindSeconds = 0;
+    e.runAhead = 2;
+    e.mute = true;
+    e.audioDevice = "Altavoces (USB = 2)";
+    e.channelVolume = {0, 25, 50, 75, 100};
+    CHECK(e.save(toUtf8(file)));
+    Config n;
+    CHECK(n.load(toUtf8(file)));
+    CHECK(n.fastSpeed == 8 && n.slowPercent == 25 && n.rewindSeconds == 0 && n.runAhead == 2);
+    CHECK(n.mute && n.audioDevice == e.audioDevice && n.channelVolume == e.channelVolume);
     std::ofstream(file, std::ios::binary) << "[video]\naspecto_tv = no\nsuavizado = si\n";  // claves antiguas
     Config old;
     CHECK(old.load(toUtf8(file)) && old.aspect == 2 && old.filter == 2);
@@ -484,6 +534,8 @@ static void testScaling() {
 
 int main() {
     testCore();
+    testRewind();
+    testCheats();
     testPpuOptions();
     testScaling();
     testHeader();

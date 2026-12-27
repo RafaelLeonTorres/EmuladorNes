@@ -31,12 +31,20 @@ Conecta el mando Xbox antes o después de abrir el programa: funciona sin config
 |---|---|---|
 | Menú de pausa (guardar, cargar, ajustes, biblioteca) | LB + RB | Esc |
 | Avance rápido (mantener) | RT | Tab |
+| Rebobinar (mantener) | LT + RT | R |
+| Cámara lenta (mantener) / avanzar un cuadro | — | Q / F |
 | Guardar estado / cargar estado | LT + RB / LT + LB | F5 / F8 |
 | Ranura anterior / siguiente | — | F6 / F7 |
 | Pausa / reiniciar | — | P / F2 |
 | Captura / pantalla completa | — | F12 / F11 o Alt + Enter |
 
 Se cambian en Ajustes > Controles y Ajustes > Atajos: pulsa una casilla y luego la tecla o el botón. Ahí también están el teclado del jugador 2, qué mando es de cada quién, la zona muerta y la velocidad del turbo. Esc siempre abre el menú.
+
+## Trucos y emulación
+
+- **Trucos:** menú de pausa > Trucos. Admite códigos Game Genie de 6 u 8 letras, escritos con el teclado o elegidos letra a letra con el mando. Se guardan en la carpeta `Trucos`, un archivo por juego.
+- **Ajustes > Emulación:** velocidad del avance rápido (2x a 8x), cámara lenta, cuánto se puede rebobinar (hasta 2 minutos) y adelanto de cuadros, que quita retardo del mando.
+- **Ajustes > Audio:** silencio, dispositivo de salida, latencia y volumen de cada canal.
 
 ## Ajustes
 
@@ -45,7 +53,8 @@ Se cambian en Ajustes > Controles y Ajustes > Atajos: pulsa una casilla y luego 
 - `escala`: tamaño de la ventana (1 a 6).
 - Imagen, también en Ajustes > Video: `ajuste` (ajustar, entero, estirar), `aspecto` (tv, 4:3, cuadrado), `recorte` (no, vertical, todo), `filtro` (exacto, nitido, lineal), `escalador` (no, scale2x, scale3x), `lineas_tv`, `mascara_crt`, `limite_sprites` y `mostrar_fps`.
 - `paleta`: nombre de un archivo `.pal` (192 o 1536 bytes) que pongas en la carpeta `Paletas`. Vacío usa la integrada.
-- `volumen` (0 a 100). `latencia_ms`: si el sonido se corta, súbelo a 60 u 80.
+- `volumen` (0 a 100). `latencia_ms`: si el sonido se corta, súbelo a 60 u 80. También `silencio`, `dispositivo` y `volumen_pulso1`, `volumen_pulso2`, `volumen_triangulo`, `volumen_ruido` y `volumen_dmc`.
+- Sección `[emulacion]`: `avance_rapido` (2, 3, 4, 6 u 8), `camara_lenta` (25, 50 o 75), `rebobinado_segundos` (0, 15, 30, 60 o 120) y `adelanto_cuadros` (0 a 2).
 
 Tus partidas quedan en `Partidas`: `.sav` es la batería del cartucho y `.estado`, el estado guardado.
 

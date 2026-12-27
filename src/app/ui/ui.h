@@ -24,6 +24,9 @@ void drawExitConfirm(App& app);                         // pause.cpp: pregunta d
 void drawSettings(App& app);                            // settings.cpp
 void drawControlsTab(App& app);                         // controls.cpp: contenido de la pestaña Controles
 void drawHotkeysTab(App& app);                          // controls.cpp: contenido de la pestaña Atajos
+void drawAudioTab(App& app);                            // settings_extra.cpp: contenido de la pestaña Audio
+void drawEmulationTab(App& app);                        // settings_extra.cpp: contenido de la pestaña Emulación
+void drawCheats(App& app);                              // ui/cheats.cpp: pantalla Cheats
 void drawLibrary(App& app);                             // library.cpp: pantalla Games
 void releaseCovers();                                   // library.cpp: suelta las texturas de las portadas
 void drawSlots(App& app);                               // slots.cpp: pantalla Slots

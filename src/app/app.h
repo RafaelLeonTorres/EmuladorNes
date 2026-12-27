@@ -6,15 +6,17 @@
 #include <vector>
 #include "../core/nes.h"
 #include "audio.h"
+#include "cheats.h"
 #include "config.h"
 #include "input.h"
 #include "library.h"
+#include "rewind.h"
 #include "video.h"
 
 namespace nes {
 
 // Games = la biblioteca; Slots = ranuras de estado; Resume = pregunta si continuar donde se dejó.
-enum class Screen { Games, Playing, PauseMenu, Settings, Slots, Resume };
+enum class Screen { Games, Playing, PauseMenu, Settings, Slots, Resume, Cheats };
 
 class App {
 public:
@@ -39,6 +41,7 @@ public:
     bool askExit = false;          // hay que preguntar si salir
     int slot = 1;                  // ranura de estado actual, 1..saves::kSlots
     bool slotsSaving = false;      // la pantalla Slots guarda (true) o carga (false)
+    std::vector<CheatEntry> cheatList;  // trucos del juego cargado
 
     void toast(const std::string& text);
     std::string gameName() const;                          // juego cargado, sin extensión
@@ -60,6 +63,11 @@ public:
     void resume(bool loadAuto);              // respuesta de la pantalla Resume; pasa a Playing
     void screenshot();                       // Capturas/<juego> <fecha y hora>.png, con aviso
     void applyVideo();                       // paleta (Paletas/config.palette) y límite de sprites a la PPU
+    void applyAudio();                       // volumen por canal a la APU
+    void reopenAudio();                      // vuelve a abrir la salida con config.audioDevice
+    void applyRewind();                      // capacidad del rebobinado según config.rewindSeconds
+    void setCheats(std::vector<CheatEntry> list);  // guarda Trucos/<juego>.txt y los aplica
+    void stepFrame();                        // pausa y avanza un cuadro
 
     void rescan();                           // relee Roms y config.romFolders; suelta las portadas
     void showGames();                        // guarda el progreso, reescanea y muestra la biblioteca
@@ -81,7 +89,10 @@ public:
 private:
     void saveAutoCover();                    // Portadas/<juego>.png si no existe
     bool savePng(const std::string& path) const;  // el cuadro actual; crea la carpeta
+    void loadCheats();                       // al abrir un juego
     std::vector<u8> undo_;                   // estado anterior a la última carga; vacío al abrir un juego
+    RewindBuffer rewind_;
+    int sinceSnapshot_ = 0;                  // cuadros desde el último estado del rebobinado
     bool touched_ = false;                   // ya se continuó o se jugó bastante: el automático puede pisarse
     bool resumePending_ = false;             // showScreen(Playing) lleva a Resume hasta que se responda
     Screen settingsReturn_ = Screen::Games;
